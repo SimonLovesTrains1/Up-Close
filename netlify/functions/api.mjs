@@ -76,13 +76,19 @@ export default async (req) => {
   if (!codeOk(req)) return json({ error: "passcode" }, 401);
 
   if (req.method === "GET" && path === "/state") {
-    const [players, curated, listing] = await Promise.all([
+    const [players, curated, hidden, listing] = await Promise.all([
       store.get("players", { type: "json" }),
       store.get("curated", { type: "json" }),
+      store.get("hidden", { type: "json" }),
       store.list({ prefix: "results/" }),
     ]);
     const parts = await Promise.all(listing.blobs.map((b) => store.get(b.key, { type: "json" })));
-    return json({ players: players || {}, curated: curated || {}, results: Object.assign({}, ...parts.filter(Boolean)) });
+    return json({
+      players: players || {},
+      curated: curated || {},
+      hidden: Object.keys(hidden || {}).sort(),
+      results: Object.assign({}, ...parts.filter(Boolean)),
+    });
   }
 
   if (req.method !== "POST") return json({ error: "not found" }, 404);
@@ -103,6 +109,17 @@ export default async (req) => {
       if (old && (old.guesses || []).length > doc.guesses.length) return null; // never go backwards
       all[body.id] = doc;
       return all;
+    });
+    return json({ ok: true });
+  }
+
+  if (path === "/hide") {
+    const id = String(body.id || "");
+    if (!/^[a-z0-9-]{1,64}$/.test(id)) return json({ error: "id" }, 400);
+    await update(store, "hidden", (all) => {
+      const next = { ...all };
+      if (body.hidden) next[id] = true; else delete next[id];
+      return next;
     });
     return json({ ok: true });
   }

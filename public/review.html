@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Up Close · Review paintings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#17302A;--deep:#10241F;--card:#1D3A33;--line:#2E4A41;--ink:#F4EFE4;--mute:#B9C4BC;--gold:#D4AF5F;--gold2:#F0D48F;--red:#C8574B;--serif:'Cormorant Garamond',Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-family:var(--serif);font-size:40px;line-height:1.05;margin:0 0 8px}
+p{margin:0 0 12px;color:var(--mute);max-width:65ch}
+a{color:var(--gold2)}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:var(--gold2);font-weight:600;padding:0 14px}
+button.on{background:var(--red);border-color:var(--red);color:#fff}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card.hid{opacity:.55}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--deep);display:block}
+.card .b{padding:12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card .ans{font-size:14px}
+.card .ans b{font-family:var(--serif);font-size:20px;display:block;line-height:1.15}
+.card .mt{font-size:13px;color:var(--mute)}
+.row{display:flex;gap:8px;margin-top:auto}.row button{flex:1}
+.note{border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--mute)}
+form{display:flex;gap:8px;max-width:420px}
+input{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--deep);color:var(--ink);padding:0 12px;font-size:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Review the museum paintings</h1>
+  <p>These were looked up automatically in the Art Institute of Chicago and Met collections. Each card hides its answer until you tap <b>Show answer</b>, so you only spoil the ones you check. If an image doesn't match its title, tap <b>Hide from game</b> and it leaves the rotation for everyone.</p>
+  <div class="note" id="status">Loading…</div>
+  <form id="codeForm" hidden><input id="codeIn" type="password" autocomplete="off" aria-label="Family passcode" placeholder="Family passcode"><button type="submit">Enter</button></form>
+  <div class="bar"><button type="button" id="showAll">Show all answers</button><a href="./">Back to the game</a></div>
+  <div class="grid" id="grid"></div>
+  <p id="skipped" style="margin-top:20px"></p>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const code = () => { try { return JSON.parse(localStorage.getItem('upclose.code')) || ''; } catch(e) { return ''; } };
+let ART = [], hidden = new Set(), shown = new Set();
+async function api(path, opts = {}){
+  const r = await fetch('/api' + path, { ...opts, headers: { 'content-type':'application/json', 'x-family-code': code() } });
+  if (r.status === 401) { const e = new Error('passcode'); e.code = 401; throw e; }
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function render(){
+  $('grid').innerHTML = ART.map(p => {
+    const h = hidden.has(p.id), s = shown.has(p.id);
+    return '<div class="card' + (h ? ' hid' : '') + '"><img loading="lazy" src="art/' + esc(p.id) + '.jpg" alt="' + (s ? esc(p.t) : 'Painting ' + esc(p.id)) + '">'
+      + '<div class="b">' + (s
+        ? '<div class="ans"><b>' + esc(p.t) + '</b>' + esc(p.a) + (p.y ? ' · ' + esc(p.y) : '') + '<div class="mt">Museum title: ' + esc(p.museumTitle || '') + '</div>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Museum page</a>' : '') + '</div>'
+        : '<div class="mt">Answer hidden</div>')
+      + '<div class="row">' + (s ? '' : '<button type="button" data-show="' + esc(p.id) + '">Show answer</button>')
+      + '<button type="button" class="' + (h ? 'on' : '') + '" data-hide="' + esc(p.id) + '" aria-pressed="' + h + '">' + (h ? 'Hidden · undo' : 'Hide from game') + '</button></div></div></div>';
+  }).join('');
+}
+$('grid').addEventListener('click', async e => {
+  const s = e.target.closest('[data-show]'); if (s) { shown.add(s.dataset.show); render(); return; }
+  const h = e.target.closest('[data-hide]'); if (!h) return;
+  const id = h.dataset.hide, to = !hidden.has(id);
+  h.disabled = true;
+  try { await api('/hide', { method:'POST', body: JSON.stringify({ id, hidden: to }) }); if (to) hidden.add(id); else hidden.delete(id); render(); }
+  catch(err) { if (err.code === 401) askCode(); else { $('status').textContent = 'Could not save that change. Try again.'; h.disabled = false; } }
+});
+$('showAll').onclick = () => { ART.forEach(p => shown.add(p.id)); render(); };
+function askCode(){ $('codeForm').hidden = false; $('status').textContent = 'Enter the family passcode to make changes.'; }
+$('codeForm').addEventListener('submit', e => { e.preventDefault(); try { localStorage.setItem('upclose.code', JSON.stringify($('codeIn').value.trim())); } catch(err) {} $('codeForm').hidden = true; load(); });
+async function load(){
+  try { const d = await (await fetch('art.json', { cache:'no-cache' })).json(); ART = d.paintings || [];
+    $('skipped').textContent = (d.skipped || []).length ? 'Not found in the museum collections, so left out: ' + d.skipped.map(x => x.skip).join(', ') + '.' : '';
+  } catch(e) { ART = []; }
+  try { const st = await api('/state'); hidden = new Set(st.hidden || []);
+    $('status').textContent = ART.length + ' museum paintings · ' + hidden.size + ' hidden';
+  } catch(e) { if (e.code === 401) askCode(); else $('status').textContent = 'Could not reach the scoreboard, so hiding is off for now.'; }
+  if (!ART.length) $('status').textContent = 'No museum paintings yet. They are added each time the site is built on Netlify.';
+  render();
+}
+load();
+}
+</script>
+</body>
+</html>

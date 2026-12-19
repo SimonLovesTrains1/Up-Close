@@ -135,6 +135,7 @@ details.how p{margin:0 0 8px}
       <div class="mute" style="font-size:14px" id="dMeta"></div>
     </div>
     <p class="fact" id="dFact"></p>
+    <a id="dLink" hidden target="_blank" rel="noopener" style="font-size:14px">See it on the museum's website</a>
     <div class="stats"><div><b id="sGuess">–</b><span>Guesses</span></div><div><b id="sStreak">–</b><span>Day streak</span></div><div><b id="sWorks">–</b><span>Works collected</span></div></div>
     <div class="bigsq" id="dSquares" aria-label="Your guesses"></div>
     <div class="row"><button class="btn" type="button" id="toBoard">Family board</button><button class="btn solid" type="button" id="shareBtn">Copy result</button></div>
@@ -333,15 +334,34 @@ async function api(path, opts = {}){
   return d;
 }
 
-const allPaintings = () => PAINTINGS.concat(Object.values(S.curated).map(c => ({...c, cur:true})));
-const byId = id => PAINTINGS.find(p => p.id === id) || (S.curated[id] && {...S.curated[id], cur:true});
+let ART = [];            // museum paintings fetched when the site is built (art.json)
+let HIDDEN = new Set();  // paintings taken out of the rotation on the review page
+const allPaintings = () => PAINTINGS.concat(ART, Object.values(S.curated).map(c => ({...c, cur:true})));
+const byId = id => PAINTINGS.find(p => p.id === id) || ART.find(p => p.id === id) || (S.curated[id] && {...S.curated[id], cur:true});
+// Days up to LOCK (Dec 1-19, 2026) keep the paintings they first had. Later days mix the remaining
+// originals with the museum paintings in a fixed hash order, so adding or hiding one barely shifts the rest.
+const LOCK = 18;
+const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+let FIXED = [], REST = [];
+function buildSchedule(){
+  FIXED = ORDER.slice(0, LOCK+1).map(i => PAINTINGS[i].id);
+  const pool = ORDER.slice(LOCK+1).map(i => PAINTINGS[i]).concat(ART).filter(p => !HIDDEN.has(p.id)).sort((a,b) => hash(a.id) - hash(b.id));
+  for (let i = 1; i < pool.length; i++) if (pool[i].a === pool[i-1].a) {   // no artist two days running
+    const j = pool.findIndex((p,k) => k > i && p.a !== pool[i-1].a);
+    if (j > 0) [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  REST = pool.map(p => p.id);
+}
 function paintingFor(date){
   const c = Object.values(S.curated).find(x => x.date === date);
   if (c) return {...c, cur:true};
-  const n = ((dayNo(date) % ORDER.length) + ORDER.length) % ORDER.length;
-  return PAINTINGS[ORDER[n]];
+  const n = dayNo(date);
+  if (n >= 0 && n < FIXED.length) return byId(FIXED[n]);
+  if (!REST.length) return PAINTINGS[ORDER[((n % ORDER.length) + ORDER.length) % ORDER.length]];
+  const k = (((n - FIXED.length) % REST.length) + REST.length) % REST.length;
+  return byId(REST[k]);
 }
-const imgSrc = p => p.cur ? API + '/img/' + encodeURIComponent(p.id) : 'img/' + p.id + '.jpg';
+const imgSrc = p => p.cur ? API + '/img/' + encodeURIComponent(p.id) : p.art ? 'art/' + p.id + '.jpg' : 'img/' + p.id + '.jpg';
 const players = () => {
   const m = {}; DEFAULT_PLAYERS.forEach(n => m[slug(n)] = n);
   for (const [k,v] of Object.entries(S.extraPlayers)) if (!m[k]) m[k] = v;
@@ -476,6 +496,7 @@ function renderDone(){
   $('verdict').textContent = g.mode === 'practice' ? 'Practice round' : (g.solved ? 'Solved · No. ' + (dayNo(g.date)+1) : 'Out of guesses · No. ' + (dayNo(g.date)+1));
   $('dTitle').textContent = p.t;
   $('dMeta').textContent = [p.a, p.y, p.m].filter(Boolean).join(' · ');
+  $('dLink').hidden = !p.link; if (p.link) $('dLink').href = p.link;
   $('dFact').textContent = p.f || '';
   $('sGuess').textContent = (g.solved ? g.guesses.length : 'X') + '/' + MAXG;
   const st = S.player ? playerStats(S.player) : null;
@@ -672,7 +693,9 @@ $('curForm').addEventListener('submit', async e => {
 setInterval(tick, 30000);
 
 // ---------- boot ----------
-function boot(){
+async function boot(){
+  try { const r = await fetch('art.json', { cache:'no-cache' }); if (r.ok) { const d = await r.json(); ART = (d.paintings || []).filter(p => p && p.id && p.t && p.w); } } catch(e) {}
+  buildSchedule();
   S.player = ls.get('player');
   S.extraPlayers = ls.get('extraPlayers') || {};
   renderHeader();
@@ -710,6 +733,11 @@ async function refresh(first){
     const m = { ...(d.results || {}) };
     if (S.game?.mode === 'daily' && S.player) { const k = rid(S.game.date,S.player); if (S.results[k] && S.game.guesses.length && (!m[k] || (m[k].guesses||[]).length < S.game.guesses.length)) m[k] = S.results[k]; }
     S.results = m;
+    const hid = new Set(d.hidden || []);
+    if ([...hid].join() !== [...HIDDEN].join()) {
+      HIDDEN = hid; const before = S.game?.mode === 'daily' ? S.game.p.id : null; buildSchedule();
+      if (before && !S.game.guesses.length && paintingFor(S.game.date).id !== before) startDaily();
+    }
     $('codeDlg').hidden = true;
     maybeStart();
     if (!$('picker').hidden) renderPicker();
