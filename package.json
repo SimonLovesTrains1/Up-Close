@@ -1,0 +1,9 @@
+{
+  "name": "up-close",
+  "private": true,
+  "type": "module",
+  "description": "Up Close, a daily painting-guessing game for the family",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
+  }
+}

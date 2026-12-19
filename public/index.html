@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Up Close</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#17302A;--deep:#10241F;--card:#1D3A33;--line:#2E4A41;--line2:#4C6B60;--ink:#F4EFE4;--ink2:#E6E0D2;--mute:#B9C4BC;--gold:#D4AF5F;--gold2:#F0D48F;--red:#C8574B;--green:#6FA36B;--serif:'Cormorant Garamond',Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+a{color:var(--gold)}
+.wrap{container-type:inline-size;max-width:480px;margin:0 auto;padding:22px 20px 40px;display:flex;flex-direction:column;gap:16px}
+.serif{font-family:var(--serif)}
+.mute{color:var(--mute)}
+.btn{min-height:48px;border-radius:10px;border:1px solid var(--gold);background:transparent;color:var(--gold2);font-weight:600;padding:0 16px}
+.btn.solid{background:var(--gold);color:var(--bg);border:0}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.note{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.note b{color:var(--ink)}
+[hidden]{display:none!important}
+.sq{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--line);margin-right:3px;vertical-align:middle}
+.sq.x{background:var(--red)}.sq.s{background:#8A5A52}.sq.a{background:var(--gold)}.sq.w{background:var(--green)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+h1{margin:0;font-family:var(--serif);font-weight:600;font-size:38px;line-height:1;letter-spacing:.3px}
+#sub{font-size:13px;color:var(--mute);margin-top:4px}
+.pill{display:flex;align-items:center;gap:6px;border:1px solid var(--gold);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--gold2);white-space:nowrap}
+.who{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute)}
+.who b{color:var(--ink);font-weight:600}
+.link{background:none;border:0;color:var(--gold);min-height:44px;padding:0 4px;font-weight:500}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
+nav button{min-height:44px;background:transparent;border:0;border-right:1px solid var(--line);color:var(--mute);font-size:13px;font-weight:500;padding:0 4px}
+nav button:last-child{border-right:0}
+nav button[aria-current=page]{background:var(--card);color:var(--gold2)}
+</style>
+<header>
+  <div>
+    <h1>Up Close</h1>
+    <div id="sub">Daily painting</div>
+  </div>
+  <div class="pill" id="streakPill" hidden>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 3 3 5"/></svg>
+    <span id="streakTxt"></span>
+  </div>
+</header>
+<div class="who"><span>Playing as <b id="whoName">…</b></span><button class="link" id="switchBtn" type="button">Switch player</button></div>
+<nav aria-label="Sections">
+  <button type="button" data-v="play" aria-current="page">Today</button>
+  <button type="button" data-v="board">Family</button>
+  <button type="button" data-v="archive">Archive</button>
+  <button type="button" data-v="curator">Curator</button>
+</nav>
+<div class="note" id="statusNote" hidden></div>
+
+<!-- PLAY -->
+<style>
+.frame{align-self:center;padding:8px;background:linear-gradient(135deg,#E2C178,#B8913F 45%,#D4AF5F 70%,#9C7A33);border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.25);max-width:100%}
+.art{position:relative;overflow:hidden;background:var(--deep);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4);width:min(350px,calc(100cqw - 16px),calc(54svh * var(--ar,1)));aspect-ratio:var(--ar,1)}
+.art img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .65s ease;will-change:transform}
+.art .wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;font-size:14px;color:var(--mute)}
+.zrow{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);gap:10px}
+.dots{display:flex;gap:6px}.dots i{width:12px;height:12px;border-radius:50%;border:1px solid #6E857B}
+.dots i.x,.dots i.s{background:var(--red);border-color:var(--red)}.dots i.a{background:var(--gold);border-color:var(--gold)}.dots i.w{background:var(--green);border-color:var(--green)}
+.clue{font-family:var(--serif);font-style:italic;font-size:20px;line-height:1.3;color:var(--gold2);margin:0}
+.mode{font-size:13px;color:var(--bg);background:var(--gold2);border-radius:8px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mode button{background:none;border:0;color:var(--bg);font-weight:600;text-decoration:underline;min-height:32px}
+label.cap{font-size:12px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mute)}
+.gbox{display:flex;flex-direction:column;gap:8px;position:relative}
+#guess{height:48px;border-radius:10px;border:1px solid var(--line2);background:var(--deep);color:var(--ink);padding:0 14px;font-size:16px;width:100%}
+#sugs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px;margin:0;padding:0;list-style:none}
+#sugs li{min-height:44px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);cursor:pointer;line-height:1.3}
+#sugs li:last-child{border-bottom:0}
+#sugs li[aria-selected=true],#sugs li:hover{background:#27483F}
+#sugs li span{color:var(--mute)}
+#msg{min-height:22px;font-size:14px;margin:0}
+#msg.bad{color:#E58B80}#msg.ok{color:var(--gold2)}
+.past{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;list-style:none;font-size:14px}
+.past li{display:flex;gap:8px;align-items:center;color:var(--mute)}
+.past li b{font-weight:500;color:var(--ink2)}
+details.how{font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
+details.how summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--ink)}
+details.how p{margin:0 0 8px}
+</style>
+<section id="v-play">
+  <div style="display:flex;flex-direction:column;gap:16px" id="playArea">
+    <div class="mode" id="modeBar" hidden><span id="modeTxt"></span><button type="button" id="backToday">Back to today</button></div>
+    <div class="frame"><div class="art" id="art"><img id="pic" alt="" decoding="async"><div class="wait" id="wait">Opening the gallery…</div></div></div>
+    <div id="playCtl" style="display:flex;flex-direction:column;gap:14px">
+      <div class="zrow"><span id="zoomTxt">Zoom 7× · widens with each miss</span><div class="dots" id="dots" aria-label="Guesses used"></div></div>
+      <p class="clue" id="clue" hidden></p>
+      <div class="gbox">
+        <label class="cap" for="guess">Your guess</label>
+        <input id="guess" type="text" autocomplete="off" spellcheck="false" placeholder="Painting or artist" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugs">
+        <ul id="sugs" role="listbox" aria-label="Suggestions" hidden></ul>
+      </div>
+      <p id="msg" aria-live="polite"></p>
+      <ul class="past" id="past"></ul>
+      <div class="row"><button class="btn" type="button" id="skipBtn">Skip · zoom out</button><button class="btn solid" type="button" id="guessBtn">Guess</button></div>
+    </div>
+  </div>
+
+  <style>
+  .done{display:flex;flex-direction:column;gap:14px}
+  .done h2{margin:0;font-family:var(--serif);font-style:italic;font-weight:600;font-size:36px;line-height:1.05}
+  .verdict{font-size:13px;color:var(--mute);letter-spacing:.3px}
+  .fact{margin:0;font-family:var(--serif);font-size:20px;line-height:1.35;color:var(--ink2)}
+  .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0}
+  .stats div{display:flex;flex-direction:column;gap:2px}
+  .stats b{font-family:var(--serif);font-size:30px;font-weight:600;color:var(--gold2);line-height:1.1}
+  .stats span{font-size:12px;color:var(--mute)}
+  .bigsq{display:flex;gap:6px;align-items:center}
+  .bigsq i{width:26px;height:26px;border-radius:4px;background:var(--line)}
+  .bigsq i.x{background:var(--red)}.bigsq i.s{background:#8A5A52}.bigsq i.a{background:var(--gold)}.bigsq i.w{background:var(--green)}
+  #shareBox{width:100%;min-height:90px;background:var(--deep);border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:14px}
+  #nextTxt{text-align:center;font-size:13px;color:var(--mute)}
+  </style>
+  <div class="done" id="done" hidden>
+    <div>
+      <div class="verdict" id="verdict"></div>
+      <h2 id="dTitle"></h2>
+      <div class="mute" style="font-size:14px" id="dMeta"></div>
+    </div>
+    <p class="fact" id="dFact"></p>
+    <div class="stats"><div><b id="sGuess">–</b><span>Guesses</span></div><div><b id="sStreak">–</b><span>Day streak</span></div><div><b id="sWorks">–</b><span>Works collected</span></div></div>
+    <div class="bigsq" id="dSquares" aria-label="Your guesses"></div>
+    <div class="row"><button class="btn" type="button" id="toBoard">Family board</button><button class="btn solid" type="button" id="shareBtn">Copy result</button></div>
+    <textarea id="shareBox" readonly hidden aria-label="Result to copy"></textarea>
+    <div id="nextTxt"></div>
+  </div>
+
+  <details class="how" id="how">
+    <summary>How to play</summary>
+    <p>Everyone gets the same painting each day. You start very close in; each miss or skip zooms the view out a step (7×, 5×, 3.5×, 2.4×, 1.6×, then the whole work). After two misses a clue appears.</p>
+    <p>Pick your guess from the list. <b style="color:var(--gold2)">Right artist, wrong painting</b> still uses a guess, but you get a gold square and a nudge that you are in the right studio.</p>
+    <p>One attempt per player per day counts for the family board. The Archive lets you replay earlier days as practice, which never touches the scores.</p>
+  </details>
+</section>
+
+<!-- BOARD -->
+<style>
+.board h2,.arch h2,.cur h2{margin:0;font-family:var(--serif);font-weight:600;font-size:28px}
+.tlist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.tlist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 10px;border-bottom:1px solid var(--line);font-size:15px}
+.tlist li.me,table tr.me td{background:rgba(212,175,95,.12)}
+.tlist li.me .nm,table tr.me td:first-child{color:var(--gold2);font-weight:600}
+.tlist .res{color:var(--mute);font-size:14px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--mute);font-weight:500;text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:12px 6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+td small{display:block;color:var(--mute);font-size:12px}
+</style>
+<section id="v-board" class="board" hidden style="display:flex;flex-direction:column;gap:14px">
+  <h2 id="bTodayH">Today</h2>
+  <ul class="tlist" id="bToday"></ul>
+  <h2>All time</h2>
+  <table><thead><tr><th>Player</th><th>Wins</th><th>Avg</th><th>Streak</th><th>Best</th></tr></thead><tbody id="bAll"></tbody></table>
+  <p class="mute" style="font-size:13px;margin:0">Avg is guesses per win. Streak counts consecutive days solved. Practice games never count.</p>
+</section>
+
+<!-- ARCHIVE -->
+<style>
+.alist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.alist li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
+.alist .d{display:flex;flex-direction:column;font-size:14px}
+.alist .d b{font-family:var(--serif);font-size:20px;font-weight:600}
+.alist .btn{min-height:44px;padding:0 14px;font-size:14px}
+</style>
+<section id="v-archive" class="arch" hidden style="display:flex;flex-direction:column;gap:14px">
+  <h2>Archive</h2>
+  <p class="mute" style="margin:0;font-size:14px">Replay earlier days or a random work. Practice rounds are just for fun and never change the family board.</p>
+  <button class="btn solid" type="button" id="randBtn">Random practice painting</button>
+  <ul class="alist" id="aList"></ul>
+</section>
+
+<!-- CURATOR -->
+<style>
+.cur form{display:flex;flex-direction:column;gap:12px}
+.cur label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mute)}
+.cur input[type=text],.cur textarea{min-height:46px;border-radius:10px;border:1px solid var(--line2);background:var(--deep);color:var(--ink);padding:10px 12px;font-size:16px}
+.cur textarea{min-height:80px;resize:vertical}
+.cur input[type=file]{min-height:44px;font-size:14px}
+.prev{position:relative;align-self:center;cursor:crosshair;max-width:100%}
+.prev img{display:block;max-width:100%;max-height:320px}
+.prev i{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid var(--gold2);border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5);pointer-events:none}
+</style>
+<section id="v-curator" class="cur" hidden style="display:flex;flex-direction:column;gap:14px">
+  <h2>Curator</h2>
+  <p class="mute" style="margin:0;font-size:14px">Add a painting to the family queue. It becomes the daily puzzle on the next open day, so titles of upcoming works stay hidden here. Please add only public-domain works.</p>
+  <div class="note" id="curState"></div>
+  <form id="curForm" hidden>
+    <label>Image (JPEG or PNG; it will be resized)<input type="file" id="cFile" accept="image/jpeg,image/png,image/webp"></label>
+    <div class="prev" id="cPrev" hidden><img id="cImg" alt="Preview of the uploaded painting"><i id="cDot"></i></div>
+    <p class="mute" id="cPrevHint" style="margin:0;font-size:13px" hidden>Tap the detail you want players to start zoomed in on.</p>
+    <label>Title<input type="text" id="cTitle" required></label>
+    <label>Artist<input type="text" id="cArtist" required></label>
+    <div class="row"><label>Year<input type="text" id="cYear"></label><label>Museum<input type="text" id="cMuseum"></label></div>
+    <label>Clue (shown after two misses)<input type="text" id="cClue" placeholder="e.g. Dutch Golden Age; a quiet interior"></label>
+    <label>Fact (shown when solved)<textarea id="cFact"></textarea></label>
+    <button class="btn solid" type="submit" id="cSubmit">Add to the queue</button>
+    <p id="cMsg" aria-live="polite" style="margin:0;font-size:14px"></p>
+  </form>
+  <p class="mute" id="cQueue" style="margin:0;font-size:13px"></p>
+</section>
+
+<!-- PICKER -->
+<style>
+.ov{position:fixed;inset:0;background:rgba(8,18,15,.78);display:grid;place-items:center;padding:20px;z-index:10}
+.dlg{background:var(--bg);border:1px solid var(--gold);border-radius:14px;padding:22px;width:min(380px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.dlg h2{margin:0;font-family:var(--serif);font-size:30px;font-weight:600}
+.plist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.plist button{min-height:48px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font-weight:500}
+.plist button[aria-pressed=true]{border-color:var(--gold2);color:var(--gold2)}
+.addp{display:flex;gap:8px}
+.addp input{flex:1;min-height:46px;border-radius:10px;border:1px solid var(--line2);background:var(--deep);color:var(--ink);padding:0 12px;font-size:16px}
+</style>
+<div class="ov" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pkH">
+  <div class="dlg">
+    <h2 id="pkH">Who's playing?</h2>
+    <div class="plist" id="plist"></div>
+    <form class="addp" id="addForm"><input id="newName" type="text" maxlength="24" placeholder="Add player" aria-label="New player name"><button class="btn" type="submit">Add</button></form>
+    <p class="mute" id="pkMsg" style="margin:0;font-size:13px">Your pick is remembered on this device.</p>
+    <button class="link" type="button" id="pkClose">Close</button>
+  </div>
+</div>
+<div class="ov" id="codeDlg" hidden role="dialog" aria-modal="true" aria-labelledby="cdH">
+  <div class="dlg">
+    <h2 id="cdH">Family passcode</h2>
+    <p class="mute" style="margin:0">Enter the family passcode to join the scoreboard. It's remembered on this device.</p>
+    <form class="addp" id="codeForm"><input id="codeIn" type="password" autocomplete="off" aria-label="Family passcode"><button class="btn solid" type="submit">Enter</button></form>
+    <p class="mute" id="cdMsg" style="margin:0;font-size:13px" aria-live="polite"></p>
+    <button class="link" type="button" id="cdLocal">Play on this device only</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+{
+const PAINTINGS = [
+{"id": "las-meninas", "t": "Las Meninas", "a": "Diego Velázquez", "y": "1656", "m": "Museo del Prado, Madrid", "c": "Spanish, 1650s. A royal household, and the painter himself at his easel.", "f": "Velázquez painted himself at work beside the five-year-old Infanta Margarita, while the king and queen appear only as a reflection in the mirror on the back wall.", "al": ["the maids of honour", "maids of honor"], "w": 1043, "h": 1200, "fx": 0.45, "fy": 0.63},
+{"id": "impression-sunrise", "t": "Impression, Sunrise", "a": "Claude Monet", "y": "1872", "m": "Musée Marmottan Monet, Paris", "c": "French, 1870s. A harbour at dawn; this picture gave a movement its name.", "f": "A critic mocked this view of the harbour at Le Havre when it was shown in 1874, and his jibe gave Impressionism its name.", "al": ["impression soleil levant"], "w": 1200, "h": 931, "fx": 0.61, "fy": 0.3},
+{"id": "the-milkmaid", "t": "The Milkmaid", "a": "Johannes Vermeer", "y": "c. 1657–58", "m": "Rijksmuseum, Amsterdam", "c": "Dutch Golden Age. A quiet kitchen task, lit from a window on the left.", "f": "The apron's intense blue is natural ultramarine, ground from costly lapis lazuli, and the tiny dots of light on the bread are a hallmark of Vermeer's technique.", "al": ["kitchen maid"], "w": 1070, "h": 1200, "fx": 0.47, "fy": 0.5},
+{"id": "death-of-marat", "t": "The Death of Marat", "a": "Jacques-Louis David", "y": "1793", "m": "Royal Museums of Fine Arts of Belgium, Brussels", "c": "French, painted in 1793 during the Revolution. A fallen journalist in a martyr's pose.", "f": "Marat was stabbed in his medicinal bath by Charlotte Corday; David, his friend and fellow Jacobin, painted him within months, posed like Christ taken down from the cross.", "al": ["marat"], "w": 933, "h": 1200, "fx": 0.63, "fy": 0.56},
+{"id": "nocturne-chelsea", "t": "Nocturne: Blue and Silver – Chelsea", "a": "James McNeill Whistler", "y": "1871", "m": "Tate Britain, London", "c": "American-born painter in London, 1870s. A river at dusk, titled like a piece of music.", "f": "This was the first of Whistler's Nocturnes, a musical title suggested by his patron Frederick Leyland; it looks across the Thames toward Battersea.", "al": ["nocturne", "blue and silver"], "w": 1200, "h": 984, "fx": 0.72, "fy": 0.8},
+{"id": "wanderer", "t": "Wanderer above the Sea of Fog", "a": "Caspar David Friedrich", "y": "c. 1818", "m": "Hamburger Kunsthalle, Hamburg", "c": "German Romantic, c. 1818. A lone figure on a summit, seen from behind.", "f": "Friedrich often painted figures from behind, the Rückenfigur, so that we stand in their place; the peaks are assembled from his sketches of real mountains in Saxon Switzerland.", "al": ["wanderer above the mist", "wanderer"], "w": 937, "h": 1200, "fx": 0.52, "fy": 0.28},
+{"id": "last-supper", "t": "The Last Supper", "a": "Leonardo da Vinci", "y": "c. 1495–98", "m": "Santa Maria delle Grazie, Milan", "c": "Italian High Renaissance. A wall painting in a Milan refectory.", "f": "Leonardo painted on dry plaster instead of true fresco, so it began flaking within decades; the last major restoration, finished in 1999, took more than twenty years.", "al": ["cenacolo", "ultima cena"], "w": 1200, "h": 625, "fx": 0.5, "fy": 0.45},
+{"id": "storm-galilee", "t": "The Storm on the Sea of Galilee", "a": "Rembrandt van Rijn", "y": "1633", "m": "Isabella Stewart Gardner Museum, Boston (stolen 1990)", "c": "Dutch Golden Age, 1630s. A boat in a gale; the painting itself is missing.", "f": "Rembrandt's only seascape was cut from its frame in the 1990 Gardner Museum heist and has never been recovered; the empty frame still hangs in the gallery.", "al": ["storm on the sea"], "w": 966, "h": 1200, "fx": 0.4, "fy": 0.55},
+{"id": "dance-class", "t": "The Dance Class", "a": "Edgar Degas", "y": "1874", "m": "Musée d'Orsay, Paris", "c": "French, 1870s. A rehearsal at the Paris Opéra.", "f": "The white-haired ballet master leaning on his stick is Jules Perrot, a celebrated dancer and choreographer of the Romantic ballet.", "al": ["la classe de danse", "ballet class"], "w": 1045, "h": 1200, "fx": 0.38, "fy": 0.7},
+{"id": "starry-night", "t": "The Starry Night", "a": "Vincent van Gogh", "y": "1889", "m": "Museum of Modern Art, New York", "c": "Dutch painter in Provence, 1889. A night sky in motion.", "f": "Van Gogh painted it by day from memory at the asylum in Saint-Rémy, working from the view out of his east-facing window; the village was largely his invention.", "al": ["starry night"], "w": 1200, "h": 950, "fx": 0.87, "fy": 0.17},
+{"id": "the-kiss", "t": "The Kiss", "a": "Gustav Klimt", "y": "1907–08", "m": "Belvedere, Vienna", "c": "Viennese Secession, 1900s. Gold leaf and an embrace.", "f": "Painted at the height of Klimt's Golden Period with real gold leaf, it was bought by the Austrian state in 1908, the year it was first exhibited.", "al": ["lovers", "der kuss"], "w": 1196, "h": 1200, "fx": 0.47, "fy": 0.25},
+{"id": "the-swing", "t": "The Swing", "a": "Jean-Honoré Fragonard", "y": "1767", "m": "Wallace Collection, London", "c": "French Rococo, 1760s. A flirtation in a garden.", "f": "A courtier commissioned it, asking to be shown gazing up at his mistress; watch her slipper fly off toward the statue of Cupid, who raises a finger to his lips.", "al": ["the happy accidents of the swing", "les hasards heureux"], "w": 939, "h": 1200, "fx": 0.53, "fy": 0.5},
+{"id": "birth-of-venus", "t": "The Birth of Venus", "a": "Sandro Botticelli", "y": "c. 1484–86", "m": "Uffizi Gallery, Florence", "c": "Florentine Renaissance, 1480s. A goddess arrives from the sea on a shell.", "f": "One of the first large mythological nudes since antiquity, it was painted on canvas, unusual for Florence at the time.", "al": ["venus"], "w": 1200, "h": 754, "fx": 0.5, "fy": 0.25},
+{"id": "the-skiff", "t": "The Skiff (La Yole)", "a": "Pierre-Auguste Renoir", "y": "1875", "m": "National Gallery, London", "c": "French Impressionist, 1870s. Boating on the Seine.", "f": "Renoir set a vivid orange boat against blue water, letting the two complementary colours make each other sing.", "al": ["la yole", "skiff"], "w": 1200, "h": 909, "fx": 0.47, "fy": 0.6},
+{"id": "school-of-athens", "t": "The School of Athens", "a": "Raphael", "y": "1509–11", "m": "Apostolic Palace, Vatican City", "c": "Italian High Renaissance fresco in the Vatican. Philosophers gather.", "f": "Plato, pointing upward, is often thought to have Leonardo's face, and Raphael slipped in his own portrait near the right edge, looking out at us.", "al": ["scuola di atene"], "w": 1200, "h": 931, "fx": 0.5, "fy": 0.4},
+{"id": "supper-emmaus", "t": "Supper at Emmaus", "a": "Caravaggio", "y": "1601", "m": "National Gallery, London", "c": "Italian Baroque, 1601. A meal and a sudden recognition.", "f": "The fruit basket teeters on the table's edge, almost into our space, at the instant the disciples recognise the risen Christ.", "al": ["emmaus"], "w": 1200, "h": 854, "fx": 0.62, "fy": 0.5},
+{"id": "lady-of-shalott", "t": "The Lady of Shalott", "a": "John William Waterhouse", "y": "1888", "m": "Tate Britain, London", "c": "British, 1888. A heroine from a Tennyson poem drifts downriver.", "f": "Waterhouse shows the cursed Lady setting out for Camelot; of the three candles on the boat, two have already gone out.", "al": ["shalott"], "w": 1200, "h": 921, "fx": 0.32, "fy": 0.43},
+{"id": "the-astronomer", "t": "The Astronomer", "a": "Johannes Vermeer", "y": "c. 1668", "m": "Musée du Louvre, Paris", "c": "Dutch Golden Age, 1660s. A scholar reaches for a celestial globe.", "f": "The globe is a real celestial globe made by Jodocus Hondius in 1600, and the open book has been identified as a 1621 edition of Adriaan Metius's treatise on astronomy.", "al": ["astronomer"], "w": 1047, "h": 1200, "fx": 0.42, "fy": 0.5},
+{"id": "ophelia", "t": "Ophelia", "a": "John Everett Millais", "y": "1851–52", "m": "Tate Britain, London", "c": "Pre-Raphaelite, 1850s. A drowning scene from Hamlet.", "f": "Millais painted the riverbank outdoors in Surrey, then posed Elizabeth Siddal in a bath of water in his London studio, where she reportedly caught a bad cold.", "al": [], "w": 1200, "h": 816, "fx": 0.22, "fy": 0.67},
+{"id": "bacchus-ariadne", "t": "Bacchus and Ariadne", "a": "Titian", "y": "1520–23", "m": "National Gallery, London", "c": "Venetian Renaissance, 1520s. A god leaps from a chariot drawn by big cats.", "f": "Painted for Duke Alfonso d'Este's private study in Ferrara, it catches Bacchus mid-leap from his cheetah-drawn chariot at first sight of Ariadne.", "al": [], "w": 1200, "h": 1086, "fx": 0.28, "fy": 0.65},
+{"id": "annunciation", "t": "Annunciation", "a": "Leonardo da Vinci", "y": "c. 1472–76", "m": "Uffizi Gallery, Florence", "c": "Florentine, 1470s. An angel kneels before a seated woman in a garden.", "f": "One of Leonardo's earliest works, made while he was still in Verrocchio's workshop; the angel's wings were later lengthened by another hand.", "al": ["the annunciation"], "w": 1200, "h": 534, "fx": 0.6, "fy": 0.6},
+{"id": "floor-scrapers", "t": "The Floor Scrapers", "a": "Gustave Caillebotte", "y": "1875", "m": "Musée d'Orsay, Paris", "c": "French, 1875. Workmen planing a Paris apartment floor.", "f": "The 1875 Salon turned it down, reportedly as vulgar for its bare-chested labourers, so Caillebotte showed it at the second Impressionist exhibition in 1876.", "al": ["raboteurs de parquet", "les raboteurs"], "w": 1200, "h": 843, "fx": 0.55, "fy": 0.45},
+{"id": "the-tempest", "t": "The Tempest", "a": "Giorgione", "y": "c. 1506–08", "m": "Gallerie dell'Accademia, Venice", "c": "Venetian Renaissance, c. 1508. Lightning over a mysterious scene.", "f": "Scholars still argue about what it shows; X-rays reveal Giorgione first painted a second nude woman where the standing man is now.", "al": ["la tempesta"], "w": 1065, "h": 1200, "fx": 0.6, "fy": 0.3},
+{"id": "sainte-victoire", "t": "Mont Sainte-Victoire and the Viaduct of the Arc River Valley", "a": "Paul Cézanne", "y": "1882–85", "m": "Metropolitan Museum of Art, New York", "c": "French Post-Impressionist, 1880s. A Provençal mountain and a railway viaduct.", "f": "Cézanne painted this mountain near Aix-en-Provence dozens of times; here the pine's branches echo the line of the ridge.", "al": ["mont sainte victoire", "sainte victoire"], "w": 1200, "h": 972, "fx": 0.68, "fy": 0.52},
+{"id": "the-angelus", "t": "The Angelus", "a": "Jean-François Millet", "y": "1857–59", "m": "Musée d'Orsay, Paris", "c": "French Realist, 1850s. Two farm workers pause to pray at dusk.", "f": "Salvador Dalí was obsessed with it; a later X-ray found a small box shape painted over at the couple's feet, which Dalí insisted was a child's coffin.", "al": ["l angelus"], "w": 1200, "h": 998, "fx": 0.6, "fy": 0.36},
+{"id": "night-watch", "t": "The Night Watch", "a": "Rembrandt van Rijn", "y": "1642", "m": "Rijksmuseum, Amsterdam", "c": "Dutch Golden Age, 1642. A militia company on the move.", "f": "It is really a daytime scene of Captain Frans Banninck Cocq's militia company; darkened varnish earned it the nickname The Night Watch.", "al": ["militia company"], "w": 1200, "h": 976, "fx": 0.33, "fy": 0.58},
+{"id": "mona-lisa", "t": "Mona Lisa", "a": "Leonardo da Vinci", "y": "c. 1503–19", "m": "Musée du Louvre, Paris", "c": "Italian High Renaissance, early 1500s. The world's most visited portrait.", "f": "Its global fame grew after an Italian handyman stole it from the Louvre in 1911; it was missing for more than two years.", "al": ["la gioconda", "la joconde"], "w": 793, "h": 1200, "fx": 0.45, "fy": 0.86},
+{"id": "flaming-june", "t": "Flaming June", "a": "Frederic Leighton", "y": "1895", "m": "Museo de Arte de Ponce, Puerto Rico", "c": "British, 1895. A sleeper in translucent orange.", "f": "When Victorian painting was out of fashion in the 1960s it failed to find a buyer in London, and it was acquired for the museum in Ponce, where it remains.", "al": [], "w": 1199, "h": 1200, "fx": 0.42, "fy": 0.38},
+{"id": "woman-parasol", "t": "Woman with a Parasol – Madame Monet and Her Son", "a": "Claude Monet", "y": "1875", "m": "National Gallery of Art, Washington", "c": "French Impressionist, 1875. A breezy walk on a summer hillside.", "f": "Monet painted his wife Camille and their son Jean from below, against the sky, in quick strokes that catch the wind in her veil.", "al": ["the promenade", "woman with a parasol"], "w": 966, "h": 1200, "fx": 0.55, "fy": 0.3},
+{"id": "primavera", "t": "Primavera", "a": "Sandro Botticelli", "y": "c. 1480", "m": "Uffizi Gallery, Florence", "c": "Florentine Renaissance, c. 1480. A springtime allegory in an orange grove.", "f": "Botanists have identified around 190 different kinds of flowers in its meadow, many of them springtime plants of the Florentine countryside.", "al": ["spring", "allegory of spring"], "w": 1200, "h": 788, "fx": 0.6, "fy": 0.5},
+{"id": "abduction-psyche", "t": "The Abduction of Psyche", "a": "William-Adolphe Bouguereau", "y": "1895", "m": "Private collection", "c": "French academic, 1895. A winged god carries a mortal skyward.", "f": "Bouguereau shows Cupid carrying Psyche up to the heavens; he was among the most admired Salon painters of his day, and later scorned by the modernists.", "al": ["psyche", "cupid and psyche"], "w": 668, "h": 1200, "fx": 0.45, "fy": 0.15},
+{"id": "pearl-earring", "t": "Girl with a Pearl Earring", "a": "Johannes Vermeer", "y": "c. 1665", "m": "Mauritshuis, The Hague", "c": "Dutch Golden Age, 1660s. A glance over the shoulder.", "f": "It is not a portrait but a tronie, a Dutch study of a face or character type, and no one knows who the model was.", "al": ["pearl earring"], "w": 1020, "h": 1200, "fx": 0.63, "fy": 0.53},
+{"id": "irises", "t": "Irises", "a": "Vincent van Gogh", "y": "1889", "m": "J. Paul Getty Museum, Los Angeles", "c": "Dutch painter in Provence, 1889. A garden bed of blue flowers.", "f": "Painted in his first week at the Saint-Rémy asylum; in 1987 it sold for $53.9 million, then the highest price ever paid for a painting.", "al": [], "w": 1200, "h": 926, "fx": 0.17, "fy": 0.27},
+{"id": "two-sisters", "t": "Two Sisters (On the Terrace)", "a": "Pierre-Auguste Renoir", "y": "1881", "m": "Art Institute of Chicago", "c": "French Impressionist, 1881. A terrace above the river at Chatou.", "f": "Painted on the terrace of the Maison Fournaise restaurant at Chatou; despite the title, the two models were not actually sisters.", "al": ["on the terrace", "two sisters"], "w": 977, "h": 1200, "fx": 0.4, "fy": 0.15},
+{"id": "ninth-wave", "t": "The Ninth Wave", "a": "Ivan Aivazovsky", "y": "1850", "m": "State Russian Museum, Saint Petersburg", "c": "Russian Romantic, 1850. Survivors cling to wreckage at sunrise.", "f": "Sailors' lore held that the ninth wave of a series is the strongest; Aivazovsky painted his seas from memory in the studio, not outdoors.", "al": [], "w": 1200, "h": 806, "fx": 0.22, "fy": 0.93},
+{"id": "sistine-madonna", "t": "Sistine Madonna", "a": "Raphael", "y": "1512", "m": "Gemäldegalerie Alte Meister, Dresden", "c": "Italian High Renaissance, 1512. Curtains part on a vision, with two famous cherubs below.", "f": "The two leaning cherubs at the bottom have become more famous than the altarpiece itself, reproduced on everything from stamps to chocolate boxes.", "al": ["madonna di san sisto"], "w": 876, "h": 1200, "fx": 0.62, "fy": 0.96},
+{"id": "view-of-toledo", "t": "View of Toledo", "a": "El Greco", "y": "c. 1599–1600", "m": "Metropolitan Museum of Art, New York", "c": "Greek-born painter in Spain, c. 1600. A city under a storm.", "f": "One of the earliest pure landscapes in Spanish painting; El Greco rearranged the city freely to heighten the drama of storm-lit Toledo.", "al": ["toledo"], "w": 1063, "h": 1200, "fx": 0.65, "fy": 0.35},
+{"id": "rape-of-europa", "t": "The Rape of Europa", "a": "Titian", "y": "1560–62", "m": "Isabella Stewart Gardner Museum, Boston", "c": "Venetian Renaissance, 1560s. A princess carried off by a bull.", "f": "Painted for Philip II of Spain as one of Titian's mythological poesie; Rubens later made a full-size copy, now in the Prado.", "al": ["europa"], "w": 1200, "h": 1052, "fx": 0.72, "fy": 0.55},
+{"id": "arcadian-shepherds", "t": "The Arcadian Shepherds (Et in Arcadia ego)", "a": "Nicolas Poussin", "y": "1637–38", "m": "Musée du Louvre, Paris", "c": "French Classicism, 1630s. Shepherds puzzle over a tomb inscription.", "f": "The shepherds trace the words Et in Arcadia ego on a tomb: a reminder that death is present even in paradise.", "al": ["et in arcadia ego", "arcadian shepherds"], "w": 699, "h": 495, "fx": 0.3, "fy": 0.55},
+{"id": "boreas", "t": "Boreas", "a": "John William Waterhouse", "y": "1903", "m": "Private collection", "c": "British, 1903. A young woman braces against the north wind.", "f": "Named for the Greek god of the north wind, it shows the wind only through what it does to her cloak and the grass around her.", "al": [], "w": 528, "h": 743, "fx": 0.6, "fy": 0.22},
+{"id": "japanese-footbridge", "t": "Water Lily Pond (The Japanese Footbridge)", "a": "Claude Monet", "y": "1899", "m": "One of a series of 1899 views, now in several museums", "c": "French Impressionist, 1899. A footbridge over the artist's own lily pond.", "f": "Monet had the pond dug and the bridge built in his garden at Giverny in the 1890s, then painted the footbridge again and again in 1899.", "al": ["water lilies", "japanese bridge", "bridge over a pond of water lilies", "the japanese footbridge"], "w": 960, "h": 1200, "fx": 0.5, "fy": 0.33},
+{"id": "adele-bloch-bauer", "t": "Portrait of Adele Bloch-Bauer I", "a": "Gustav Klimt", "y": "1907", "m": "Neue Galerie, New York", "c": "Viennese, 1907. A golden portrait of a society hostess.", "f": "Seized by the Nazis, it was returned to Adele's niece Maria Altmann after a long legal fight, the story told in the film Woman in Gold.", "al": ["woman in gold", "adele"], "w": 1200, "h": 1200, "fx": 0.55, "fy": 0.2},
+{"id": "dejeuner", "t": "Le Déjeuner sur l'herbe", "a": "Édouard Manet", "y": "1863", "m": "Musée d'Orsay, Paris", "c": "French, 1863. A picnic that scandalised Paris.", "f": "Rejected by the official Salon, it caused an uproar at the 1863 Salon des Refusés; its poses borrow from a Raphael design known through an engraving by Marcantonio Raimondi.", "al": ["luncheon on the grass", "dejeuner sur l herbe"], "w": 1200, "h": 932, "fx": 0.32, "fy": 0.45},
+{"id": "great-wave", "t": "The Great Wave off Kanagawa", "a": "Katsushika Hokusai", "y": "c. 1831", "m": "Impressions in many museums, including the Met and the British Museum", "c": "Japanese, c. 1831. A woodblock print with a mountain in the distance.", "f": "A woodblock print from Thirty-six Views of Mount Fuji; it was printed in thousands of impressions and made bold use of the newly imported Prussian blue.", "al": ["great wave", "under the wave off kanagawa"], "w": 928, "h": 514, "fx": 0.3, "fy": 0.25},
+{"id": "wreck-transport", "t": "The Wreck of a Transport Ship", "a": "J. M. W. Turner", "y": "c. 1810", "m": "Calouste Gulbenkian Museum, Lisbon", "c": "British Romantic, c. 1810. A ship founders in a storm.", "f": "Long linked to the wreck of HMS Minotaur off the Dutch coast in 1810, it shows Turner's fascination with human helplessness before the sea.", "al": ["wreck of the minotaur", "shipwreck of the minotaur", "the shipwreck"], "w": 1000, "h": 690, "fx": 0.5, "fy": 0.5}
+];
+const DEFAULT_PLAYERS = ['Brian','Kori','Sicily','Sophie','Simon'];
+const ZOOMS = [7,5,3.5,2.4,1.6,1];
+const MAXG = 6;
+const EPOCH = [2026,11,1]; // Dec 1 2026 is puzzle No. 1
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const slug = s => norm(s).replace(/ /g,'-').slice(0,32);
+const ls = {get(k){try{return JSON.parse(localStorage.getItem('upclose.'+k))}catch(e){return null}}, set(k,v){try{localStorage.setItem('upclose.'+k,JSON.stringify(v))}catch(e){}}};
+
+// ---------- dates ----------
+const pad = n => String(n).padStart(2,'0');
+const dstr = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const dayNo = s => { const [y,m,d] = s.split('-').map(Number); return Math.round((Date.UTC(y,m-1,d) - Date.UTC(...EPOCH))/864e5); };
+const addDays = (s,n) => { const d = parseD(s); d.setDate(d.getDate()+n); return dstr(d); };
+const today = () => dstr(new Date());
+const nice = s => parseD(s).toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
+const short = s => parseD(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+// deterministic order: seeded shuffle of the built-in list
+const ORDER = (() => { let a = 20261219; const r = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const o = PAINTINGS.map((_,i)=>i); for (let i=o.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[o[i],o[j]]=[o[j],o[i]];} return o; })();
+
+// ---------- state ----------
+const S = { view:'play', player:null, extraPlayers:{}, results:{}, curated:{}, resLoaded:false, curLoaded:false, game:null, canWrite:null, mode:'connecting', uid:null };
+const API = '/api';
+async function api(path, opts = {}){
+  const r = await fetch(API + path, { ...opts, headers: { 'content-type':'application/json', 'x-family-code': ls.get('code') || '' } });
+  if (r.status === 401) { const e = new Error('passcode'); e.code = 401; throw e; }
+  let d = null; try { d = await r.json(); } catch(e) {}
+  if (!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+  return d;
+}
+
+const allPaintings = () => PAINTINGS.concat(Object.values(S.curated).map(c => ({...c, cur:true})));
+const byId = id => PAINTINGS.find(p => p.id === id) || (S.curated[id] && {...S.curated[id], cur:true});
+function paintingFor(date){
+  const c = Object.values(S.curated).find(x => x.date === date);
+  if (c) return {...c, cur:true};
+  const n = ((dayNo(date) % ORDER.length) + ORDER.length) % ORDER.length;
+  return PAINTINGS[ORDER[n]];
+}
+const imgSrc = p => p.cur ? API + '/img/' + encodeURIComponent(p.id) : 'img/' + p.id + '.jpg';
+const players = () => {
+  const m = {}; DEFAULT_PLAYERS.forEach(n => m[slug(n)] = n);
+  for (const [k,v] of Object.entries(S.extraPlayers)) if (!m[k]) m[k] = v;
+  return m;
+};
+const pname = k => players()[k] || k;
+
+// ---------- stats ----------
+function playerStats(key){
+  const rs = Object.values(S.results).filter(r => r.player === key && r.done);
+  const wins = rs.filter(r => r.solved);
+  const solvedDays = new Set(wins.map(r => r.date));
+  const t = today();
+  let cur = 0, d = solvedDays.has(t) ? t : addDays(t,-1);
+  while (solvedDays.has(d)) { cur++; d = addDays(d,-1); }
+  let best = 0, run = 0, prev = null;
+  [...solvedDays].sort().forEach(s => { run = (prev && addDays(prev,1) === s) ? run+1 : 1; best = Math.max(best,run); prev = s; });
+  const avg = wins.length ? wins.reduce((a,r)=>a+r.n,0)/wins.length : null;
+  return { played: rs.length, wins: wins.length, avg, cur, best, works: new Set(wins.map(r=>r.pid)).size };
+}
+const rid = (date,key) => date + '_' + key;
+
+// ---------- view switching ----------
+function show(v){
+  S.view = v;
+  for (const x of ['play','board','archive','curator']) $('v-'+x).hidden = x !== v;
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false'));
+  if (v === 'board') renderBoard();
+  if (v === 'archive') renderArchive();
+  if (v === 'curator') renderCurator();
+}
+
+// ---------- header ----------
+function renderHeader(){
+  const t = today();
+  $('sub').textContent = 'No. ' + (dayNo(t)+1) + ' · ' + nice(t);
+  $('whoName').textContent = S.player ? pname(S.player) : 'nobody yet';
+  if (S.player) {
+    const st = playerStats(S.player);
+    $('streakPill').hidden = st.cur < 1;
+    $('streakTxt').textContent = st.cur + '-day streak';
+  } else $('streakPill').hidden = true;
+  const n = $('statusNote');
+  let txt = '';
+  if (S.mode === 'connecting') txt = 'Connecting to the family scoreboard…';
+  else if (S.mode === 'local') txt = '<b>Scores are only on this device.</b> The shared family board could not be reached here, so today\'s game is kept on this phone or tablet.';
+  n.hidden = !txt; n.innerHTML = txt;
+}
+
+// ---------- game ----------
+function startDaily(){
+  const t = today();
+  const p = paintingFor(t);
+  let g = { mode:'daily', date:t, p, guesses:[], done:false, solved:false };
+  if (S.player) {
+    const r = S.results[rid(t,S.player)] || (S.mode === 'local' ? ls.get('local_'+rid(t,S.player)) : null);
+    if (r && r.pid === p.id) g = { ...g, guesses: (r.guesses||[]).slice(), done: !!r.done, solved: !!r.solved };
+  }
+  S.game = g; renderGame(true);
+}
+function startPractice(p, date){
+  S.game = { mode:'practice', date: date || null, p, guesses:[], done:false, solved:false };
+  show('play'); renderGame(true); window.scrollTo({top:0});
+}
+const misses = g => g.guesses.filter(x => x.r !== 'w').length;
+
+function renderGame(fresh){
+  const g = S.game; if (!g) return;
+  const p = g.p;
+  const art = $('art'), img = $('pic');
+  art.style.setProperty('--ar', (p.w||1)/(p.h||1));
+  $('wait').hidden = true;
+  const m = misses(g);
+  const z = g.done ? 1 : ZOOMS[Math.min(m,5)];
+  if (fresh) { img.style.transition = 'none'; }
+  img.style.transformOrigin = (p.fx*100)+'% '+(p.fy*100)+'%';
+  img.style.transform = 'scale('+z+')';
+  if (img.dataset.src !== imgSrc(p)) { img.dataset.src = imgSrc(p); img.src = imgSrc(p); }
+  if (fresh) { void img.offsetWidth; img.style.transition = ''; }
+  img.alt = g.done ? (p.t + ' by ' + p.a) : 'A close-up detail of the painting';
+
+  $('modeBar').hidden = g.mode !== 'practice';
+  $('modeTxt').textContent = g.mode === 'practice' ? ('Practice' + (g.date ? ' · No. ' + (dayNo(g.date)+1) : '') + ' · not scored') : '';
+  $('playCtl').hidden = g.done;
+  $('done').hidden = !g.done;
+  $('zoomTxt').textContent = 'Zoom ' + z + '× · widens with each miss';
+  $('dots').innerHTML = Array.from({length:MAXG}, (_,i) => '<i class="'+(g.guesses[i]?.r||'')+'"></i>').join('');
+  $('clue').hidden = m < 2; $('clue').textContent = 'Clue: ' + (p.c || 'No clue for this one.');
+  $('past').innerHTML = g.guesses.map(x => '<li><span class="sq '+x.r+'"></span><b>'+esc(x.t)+'</b>'+(x.r==='a'?' · right artist':x.r==='s'?' · skipped':'')+'</li>').join('');
+  const blocked = g.mode === 'daily' && !S.player;
+  $('guess').disabled = $('skipBtn').disabled = $('guessBtn').disabled = blocked || (g.mode==='daily' && S.mode==='connecting');
+  if (fresh) { $('guess').value=''; closeSugs(); setMsg(''); }
+  if (g.done) renderDone();
+}
+
+function setMsg(t, cls){ const m=$('msg'); m.textContent=t; m.className=cls||''; }
+
+function submit(pid){
+  const g = S.game; if (!g || g.done) return;
+  if (g.mode === 'daily' && !S.player) { openPicker(); return; }
+  let entry;
+  if (pid === null) entry = { t:'Skipped', r:'s' };
+  else {
+    const q = byId(pid); if (!q) return;
+    if (g.guesses.some(x => x.id === pid)) { setMsg('You already tried that one.', 'bad'); return; }
+    entry = { id:pid, t:q.t, r: pid === g.p.id ? 'w' : (norm(q.a) === norm(g.p.a) ? 'a' : 'x') };
+  }
+  g.guesses.push(entry);
+  if (entry.r === 'w') { g.done = true; g.solved = true; }
+  else if (g.guesses.length >= MAXG) { g.done = true; }
+  setMsg(entry.r==='a' ? 'Right artist! Wrong painting, though. Zooming out.' : entry.r==='x' ? 'Not this one. Zooming out.' : entry.r==='s' ? 'Skipped. Zooming out.' : '', entry.r==='a'?'ok':entry.r==='x'?'bad':'');
+  $('guess').value = ''; closeSugs();
+  if (g.mode === 'daily') save(g);
+  renderGame(false);
+}
+
+let saveChain = Promise.resolve();
+function save(g){
+  const key = S.player; const id = rid(g.date, key);
+  const doc = { player:key, date:g.date, pid:g.p.id, guesses:g.guesses.map(x=>({t:x.t,r:x.r,...(x.id?{id:x.id}:{})})), done:g.done, solved:g.solved, n:g.guesses.length, at:Date.now(), ...(S.uid?{uid:S.uid}:{}) };
+  S.results[id] = doc; renderHeader();
+  ls.set('local_'+id, doc);
+  if (S.mode !== 'shared') return;
+  saveChain = saveChain.then(() => api('/result', { method:'POST', body: JSON.stringify({ id, doc }) })).catch(e => {
+    if (e && e.code === 401) askCode();
+    else setMsg('Could not save to the family board just now; it is kept on this device.', 'bad');
+  });
+}
+
+function renderDone(){
+  const g = S.game, p = g.p;
+  $('verdict').textContent = g.mode === 'practice' ? 'Practice round' : (g.solved ? 'Solved · No. ' + (dayNo(g.date)+1) : 'Out of guesses · No. ' + (dayNo(g.date)+1));
+  $('dTitle').textContent = p.t;
+  $('dMeta').textContent = [p.a, p.y, p.m].filter(Boolean).join(' · ');
+  $('dFact').textContent = p.f || '';
+  $('sGuess').textContent = (g.solved ? g.guesses.length : 'X') + '/' + MAXG;
+  const st = S.player ? playerStats(S.player) : null;
+  $('sStreak').textContent = st ? st.cur : '–';
+  $('sWorks').textContent = st ? st.works : '–';
+  $('dSquares').innerHTML = Array.from({length:MAXG}, (_,i) => '<i class="'+(g.guesses[i]?.r||'')+'"></i>').join('');
+  $('shareBox').hidden = true;
+  $('shareBtn').hidden = g.mode === 'practice';
+  tick();
+}
+function shareText(){
+  const g = S.game;
+  const map = {x:'🟥',s:'🟫',a:'🟨',w:'🟩'};
+  const sq = Array.from({length:MAXG},(_,i)=>map[g.guesses[i]?.r]||'⬛').join('');
+  return 'Up Close No. ' + (dayNo(g.date)+1) + ' · ' + (g.solved ? g.guesses.length : 'X') + '/' + MAXG + '\n' + sq;
+}
+function tick(){
+  const now = new Date(), mid = new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+  const mins = Math.max(0, Math.round((mid - now)/60000));
+  $('nextTxt').textContent = 'Next painting in ' + Math.floor(mins/60) + 'h ' + (mins%60) + 'm';
+  if (S.game?.mode === 'daily' && S.game.date !== today()) { startDaily(); renderHeader(); }
+}
+
+// ---------- autocomplete ----------
+let sugItems = [], sugIdx = -1;
+function suggest(q){
+  const t = norm(q); if (!t) return [];
+  const toks = t.split(' ');
+  const used = new Set((S.game?.guesses||[]).map(x=>x.id));
+  const out = [];
+  for (const p of allPaintings()) {
+    if (used.has(p.id)) continue;
+    const hay = ' ' + norm([p.t, p.a, ...(p.al||[])].join(' ')) + ' ';
+    if (!toks.every(k => hay.includes(' '+k) )) continue;
+    const score = norm(p.t).startsWith(t) ? 0 : hay.includes(' '+t) ? 1 : 2;
+    out.push({p, score});
+  }
+  return out.sort((a,b)=>a.score-b.score || a.p.t.localeCompare(b.p.t)).slice(0,6).map(x=>x.p);
+}
+function openSugs(){
+  sugItems = suggest($('guess').value); sugIdx = sugItems.length ? 0 : -1;
+  const ul = $('sugs');
+  ul.innerHTML = sugItems.map((p,i) => '<li role="option" id="sg'+i+'" data-i="'+i+'" aria-selected="'+(i===sugIdx)+'">'+esc(p.t)+' <span>· '+esc(p.a)+'</span></li>').join('');
+  ul.hidden = !sugItems.length; $('guess').setAttribute('aria-expanded', String(!!sugItems.length));
+  $('guess').setAttribute('aria-activedescendant', sugIdx>=0 ? 'sg'+sugIdx : '');
+}
+function closeSugs(){ $('sugs').hidden = true; $('sugs').innerHTML=''; sugItems=[]; sugIdx=-1; $('guess').setAttribute('aria-expanded','false'); }
+function moveSug(d){
+  if (!sugItems.length) return; sugIdx = (sugIdx + d + sugItems.length) % sugItems.length;
+  $('sugs').querySelectorAll('li').forEach((li,i)=>li.setAttribute('aria-selected', String(i===sugIdx)));
+  $('guess').setAttribute('aria-activedescendant','sg'+sugIdx);
+}
+function guessFromInput(){
+  const v = $('guess').value; if (!norm(v)) { setMsg('Type a painting or artist, then pick from the list.', 'bad'); return; }
+  const exact = allPaintings().find(p => norm(p.t) === norm(v) || (p.al||[]).some(a => norm(a) === norm(v)));
+  if (exact) return submit(exact.id);
+  if (sugItems.length && sugIdx >= 0) return submit(sugItems[sugIdx].id);
+  setMsg('Pick a painting from the list. That one is not in the collection.', 'bad');
+}
+
+// ---------- board ----------
+function renderBoard(){
+  const t = today(), ps = players();
+  $('bTodayH').textContent = 'Today · No. ' + (dayNo(t)+1);
+  const keys = Object.keys(ps);
+  const todayRows = keys.map(k => ({k, r: S.results[rid(t,k)]})).sort((a,b) => {
+    const s = x => !x.r ? 3 : !x.r.done ? 2 : x.r.solved ? 0 : 1;
+    return s(a)-s(b) || (a.r?.n||0)-(b.r?.n||0);
+  });
+  $('bToday').innerHTML = todayRows.map(({k,r}) => {
+    const sq = r ? (r.guesses||[]).map(x=>'<span class="sq '+esc(x.r)+'"></span>').join('') : '';
+    const res = !r ? 'not yet' : !r.done ? 'playing' : r.solved ? 'solved in ' + r.n : 'missed';
+    return '<li class="'+(k===S.player?'me':'')+'"><span class="nm">'+esc(ps[k])+'</span><span class="res">'+sq+' '+res+'</span></li>';
+  }).join('');
+  const rows = keys.map(k => ({k, s: playerStats(k)})).sort((a,b)=> b.s.wins-a.s.wins || (a.s.avg??9)-(b.s.avg??9));
+  $('bAll').innerHTML = rows.map(({k,s}) => '<tr class="'+(k===S.player?'me':'')+'"><td>'+esc(ps[k])+'<small>'+s.played+' played</small></td><td>'+s.wins+'</td><td>'+(s.avg==null?'–':s.avg.toFixed(1))+'</td><td>'+s.cur+'</td><td>'+s.best+'</td></tr>').join('');
+}
+
+// ---------- archive ----------
+function renderArchive(){
+  const t = today(); const n = dayNo(t); const items = [];
+  for (let i = n-1; i >= 0 && items.length < 60; i--) {
+    const d = addDays(t, i-n);
+    const r = S.player ? S.results[rid(d,S.player)] : null;
+    const st = !r || !r.done ? 'Not played' : r.solved ? 'Solved ' + r.n + '/6' : 'Missed';
+    items.push('<li><div class="d"><b>No. '+(i+1)+'</b><span class="mute">'+esc(short(d))+' · '+esc(st)+'</span></div><button class="btn" type="button" data-d="'+d+'">Practice</button></li>');
+  }
+  $('aList').innerHTML = items.join('') || '<li class="mute">No earlier days yet.</li>';
+}
+
+// ---------- curator ----------
+let cBlob = null, cFocus = {x:.5,y:.5}, cDims = null;
+function renderCurator(){
+  const st = $('curState');
+  const queue = Object.values(S.curated).filter(c => c.date >= today()).sort((a,b)=>a.date<b.date?-1:1);
+  $('cQueue').textContent = Object.keys(S.curated).length ? (queue.length ? queue.length + ' added painting' + (queue.length>1?'s':'') + ' waiting; next one appears ' + short(queue[0].date) + '.' : 'All added paintings have had their day; find them in the Archive.') : '';
+  if (S.mode !== 'shared') { st.innerHTML = 'The Curator needs the family scoreboard, which is not reachable right now.'; $('curForm').hidden = true; return; }
+  st.innerHTML = 'Added paintings join the rotation in the order they are added, one per day, starting tomorrow.';
+  $('curForm').hidden = false;
+}
+function nextFreeDate(){
+  const taken = new Set(Object.values(S.curated).map(c => c.date));
+  let d = addDays(today(), 1); while (taken.has(d)) d = addDays(d, 1); return d;
+}
+async function resizeFile(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const s = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight));
+    const w = Math.round(im.naturalWidth*s), h = Math.round(im.naturalHeight*s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h);
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
+    return { blob, w, h };
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// ---------- picker ----------
+function renderPicker(){
+  const ps = players();
+  $('plist').innerHTML = Object.entries(ps).map(([k,n]) => '<button type="button" data-k="'+esc(k)+'" aria-pressed="'+(k===S.player)+'">'+esc(n)+'</button>').join('');
+}
+function openPicker(){ renderPicker(); $('picker').hidden = false; $('pkClose').hidden = !S.player; setTimeout(()=>$('plist').querySelector('button')?.focus(), 30); }
+function closePicker(){ $('picker').hidden = true; }
+function choose(k){
+  S.player = k; ls.set('player', k); closePicker(); renderHeader();
+  if (!S.game || S.game.mode === 'daily') startDaily();
+  if (S.view !== 'play') show(S.view);
+}
+
+// ---------- events ----------
+document.querySelector('nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+$('switchBtn').onclick = openPicker;
+$('pkClose').onclick = closePicker;
+$('picker').addEventListener('keydown', e => { if (e.key === 'Escape' && S.player) closePicker(); });
+$('plist').addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(b.dataset.k); });
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('newName').value.trim().replace(/\s+/g,' ').slice(0,24); const k = slug(name);
+  if (!k) { $('pkMsg').textContent = 'Type a name first.'; return; }
+  if (players()[k]) { choose(k); return; }
+  S.extraPlayers[k] = name; $('newName').value = '';
+  if (S.mode === 'shared') { try { await api('/player', { method:'POST', body: JSON.stringify({ name }) }); } catch(err) { ls.set('extraPlayers', S.extraPlayers); $('pkMsg').textContent = 'Saved on this device only; the family list could not be updated.'; } }
+  else ls.set('extraPlayers', S.extraPlayers);
+  choose(k);
+});
+$('guess').addEventListener('input', openSugs);
+$('guess').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); if ($('sugs').hidden) openSugs(); else moveSug(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveSug(-1); }
+  else if (e.key === 'Enter') { e.preventDefault(); guessFromInput(); }
+  else if (e.key === 'Escape') closeSugs();
+});
+$('sugs').addEventListener('mousedown', e => e.preventDefault());
+$('sugs').addEventListener('click', e => { const li = e.target.closest('li'); if (li) submit(sugItems[+li.dataset.i].id); });
+$('guessBtn').onclick = guessFromInput;
+$('skipBtn').onclick = () => submit(null);
+$('backToday').onclick = () => { startDaily(); };
+$('toBoard').onclick = () => show('board');
+$('shareBtn').onclick = async () => {
+  const t = shareText();
+  try { await navigator.clipboard.writeText(t); $('shareBtn').textContent = 'Copied'; setTimeout(()=>$('shareBtn').textContent='Copy result', 1800); }
+  catch(e) { const b = $('shareBox'); b.hidden = false; b.value = t; b.focus(); b.select(); }
+};
+$('randBtn').onclick = () => { const pool = allPaintings().filter(p => p.id !== paintingFor(today()).id); startPractice(pool[Math.floor(Math.random()*pool.length)], null); };
+$('aList').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (b) startPractice(paintingFor(b.dataset.d), b.dataset.d); });
+$('cFile').addEventListener('change', async () => {
+  const f = $('cFile').files[0]; cBlob = null; $('cPrev').hidden = $('cPrevHint').hidden = true;
+  if (!f) return;
+  try { const r = await resizeFile(f); cBlob = r.blob; cDims = {w:r.w, h:r.h}; cFocus = {x:.5,y:.5};
+    $('cImg').src = URL.createObjectURL(cBlob); $('cPrev').hidden = $('cPrevHint').hidden = false; placeDot();
+  } catch(e) { $('cMsg').textContent = 'That file could not be read as an image.'; }
+});
+function placeDot(){ $('cDot').style.left = (cFocus.x*100)+'%'; $('cDot').style.top = (cFocus.y*100)+'%'; }
+$('cPrev').addEventListener('click', e => { const r = $('cImg').getBoundingClientRect(); cFocus = {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)), y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}; placeDot(); });
+$('curForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const m = $('cMsg');
+  const v = id => $(id).value.trim();
+  if (!cBlob) { m.textContent = 'Choose an image first.'; return; }
+  if (!v('cTitle') || !v('cArtist')) { m.textContent = 'Title and artist are needed.'; return; }
+  $('cSubmit').disabled = true; m.textContent = 'Uploading…';
+  try {
+    const image = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = bad; fr.readAsDataURL(cBlob); });
+    const id = 'c-' + slug(v('cTitle')).slice(0,20) + '-' + Date.now().toString(36);
+    const doc = { id, t:v('cTitle'), a:v('cArtist'), y:v('cYear'), m:v('cMuseum'), c:v('cClue'), f:v('cFact'), w:cDims.w, h:cDims.h, fx:+cFocus.x.toFixed(3), fy:+cFocus.y.toFixed(3), date:nextFreeDate(), by:S.player||'' };
+    const r = await api('/painting', { method:'POST', body: JSON.stringify({ doc, image }) });
+    S.curated[id] = { ...doc, al:[], date: r.date };
+    m.textContent = 'Added. It will be the puzzle on ' + nice(r.date) + '.';
+    refresh(false);
+    $('curForm').reset(); cBlob = null; $('cPrev').hidden = $('cPrevHint').hidden = true;
+  } catch(err) { m.textContent = (err && err.message) ? 'Could not add it: ' + err.message : 'Could not add it.'; }
+  $('cSubmit').disabled = false;
+});
+setInterval(tick, 30000);
+
+// ---------- boot ----------
+function boot(){
+  S.player = ls.get('player');
+  S.extraPlayers = ls.get('extraPlayers') || {};
+  renderHeader();
+  show('play');
+  if (!S.player) openPicker();
+  connect();
+}
+function goLocal(){
+  if (S.mode !== 'connecting') return;
+  S.mode = 'local'; renderHeader();
+  if (!S.game || (S.game.mode==='daily' && !S.game.guesses.length)) startDaily();
+}
+function maybeStart(){
+  const g = S.game;
+  if (S.mode !== 'shared') {
+    S.mode = 'shared';
+    if (g && g.mode === 'daily' && g.guesses.length && S.player && !S.results[rid(g.date,S.player)]) save(g); // a game played offline: push it up
+    else if (!g || g.mode === 'daily') startDaily();
+  } else if (g && g.mode === 'daily' && S.player) {
+    const r = S.results[rid(g.date,S.player)];
+    if (r && (r.guesses||[]).length > g.guesses.length) startDaily(); // played further on another device
+  }
+  renderHeader();
+  if (S.view !== 'play') show(S.view);
+}
+let busy = false;
+async function refresh(first){
+  if (busy) return; busy = true;
+  try {
+    const d = await api('/state');
+    const extra = {}; for (const [k,v] of Object.entries(d.players || {})) extra[k] = String(v).slice(0,24);
+    S.extraPlayers = { ...(ls.get('extraPlayers') || {}), ...extra };
+    const cur = {}; for (const [k,x] of Object.entries(d.curated || {})) if (x && x.t && x.date) cur[k] = { ...x, id:k, fx:+x.fx||.5, fy:+x.fy||.5, w:+x.w||1, h:+x.h||1, al: x.al || [] };
+    S.curated = cur;
+    const m = { ...(d.results || {}) };
+    if (S.game?.mode === 'daily' && S.player) { const k = rid(S.game.date,S.player); if (S.results[k] && S.game.guesses.length && (!m[k] || (m[k].guesses||[]).length < S.game.guesses.length)) m[k] = S.results[k]; }
+    S.results = m;
+    $('codeDlg').hidden = true;
+    maybeStart();
+    if (!$('picker').hidden) renderPicker();
+    if (S.view === 'board') renderBoard();
+    if (S.game?.done) renderDone();
+  } catch(e) {
+    if (e && e.code === 401) askCode();
+    else if (first) goLocal();
+  } finally { busy = false; }
+}
+function askCode(){
+  if (S.mode === 'shared') { S.mode = 'connecting'; renderHeader(); }
+  $('codeDlg').hidden = false; setTimeout(() => $('codeIn').focus(), 30);
+}
+$('codeForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = $('codeIn').value.trim(); if (!c) return;
+  ls.set('code', c); $('cdMsg').textContent = 'Checking…';
+  try { await api('/check', { method:'POST', body:'{}' }); $('cdMsg').textContent = ''; $('codeIn').value = ''; $('codeDlg').hidden = true; refresh(true); }
+  catch(err) { $('cdMsg').textContent = err && err.code === 401 ? 'That passcode is not right. Try again.' : 'Could not reach the scoreboard. Check your connection.'; }
+});
+$('cdLocal').onclick = () => { $('codeDlg').hidden = true; goLocal(); };
+function connect(){
+  refresh(true);
+  setInterval(() => { if (!document.hidden) refresh(false); }, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(false); });
+}
+boot();
+}
+</script>
+</body>
+</html>
