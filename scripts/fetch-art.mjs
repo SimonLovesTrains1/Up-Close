@@ -164,7 +164,7 @@ async function fromMetFile(item) {
   const fp = item.fx ? { fx: item.fx, fy: item.fy } : await focusPoint(await fs.readFile(file));
   return {
     id: item.id, t: item.t, a: item.a, y: item.y || "", m: "The Metropolitan Museum of Art, New York", c: item.c, f: item.f, al: item.al || [],
-    w: width, h: height, ...fp, link: "https://www.metmuseum.org/art/collection/search?q=" + encodeURIComponent(item.t), museumTitle: item.t, dir: "met",
+    w: width, h: height, ...fp, link: "https://www.metmuseum.org/art/collection/search?q=" + encodeURIComponent(item.t), museumTitle: item.t, dir: "met", art: true,
   };
 }
 
