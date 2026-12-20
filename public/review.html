@@ -62,7 +62,7 @@ async function api(path, opts = {}){
 function render(){
   $('grid').innerHTML = ART.map(p => {
     const h = hidden.has(p.id), s = shown.has(p.id);
-    const lbl = p.dir === 'img' ? 'Built in' : (p.m || '').includes('Metropolitan') ? 'The Met' : p.louvre || /Louvre/.test(p.m || '') ? 'The Louvre' : 'Art Institute of Chicago';
+    const lbl = p.dir === 'img' ? 'Built in' : (p.m || '').includes('Metropolitan') ? 'The Met' : p.louvre || /Louvre/.test(p.m || '') ? 'The Louvre' : p.orsay || /Orsay/.test(p.m || '') ? "Musée d'Orsay" : 'Art Institute of Chicago';
     return '<div class="card' + (h ? ' hid' : '') + '"><img loading="lazy" src="' + esc(p.dir || 'art') + '/' + esc(p.id) + '.jpg" alt="' + (s ? esc(p.t) : 'Painting ' + esc(p.id)) + '">'
       + '<div class="b">' + (s
         ? '<div class="ans"><b>' + esc(p.t) + '</b>' + esc(p.a) + (p.y ? ' · ' + esc(p.y) : '') + '<div class="mt">' + (p.museumTitle ? 'Museum title: ' + esc(p.museumTitle) : esc(p.m || '')) + '</div>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Museum page</a>' : '') + '</div>'
