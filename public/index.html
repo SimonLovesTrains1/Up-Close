@@ -310,16 +310,31 @@ const byId = id => PAINTINGS.find(p => p.id === id) || ART.find(p => p.id === id
 // Days up to LOCK (Dec 1-19, 2026) keep the paintings they first had. Later days mix the remaining
 // originals with the museum paintings in a fixed hash order, so adding or hiding one barely shifts the rest.
 const LOCK = 18;
+const CUT = 20;   // from Dec 21, 2026: the Louvre paintings come first (the family trip to Paris), then everything else
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-let FIXED = [], REST = [];
-function buildSchedule(){
-  FIXED = ORDER.slice(0, LOCK+1).map(i => PAINTINGS[i].id);
-  const pool = ORDER.slice(LOCK+1).map(i => PAINTINGS[i]).concat(ART).filter(p => !HIDDEN.has(p.id)).sort((a,b) => hash(a.id) - hash(b.id));
-  for (let i = 1; i < pool.length; i++) if (pool[i].a === pool[i-1].a) {   // no artist two days running
+let FIXED = [], REST = [], NEXT = [];
+function spread(pool){   // no artist two days running
+  for (let i = 1; i < pool.length; i++) if (pool[i].a === pool[i-1].a) {
     const j = pool.findIndex((p,k) => k > i && p.a !== pool[i-1].a);
     if (j > 0) [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  REST = pool.map(p => p.id);
+  return pool;
+}
+function buildSchedule(){
+  FIXED = ORDER.slice(0, LOCK+1).map(i => PAINTINGS[i].id);
+  // The order used through Dec 20 (kept so earlier days don't change).
+  const old = spread(ORDER.slice(LOCK+1).map(i => PAINTINGS[i]).concat(ART.filter(p => !p.louvre)).filter(p => !HIDDEN.has(p.id)).sort((a,b) => hash(a.id) - hash(b.id)));
+  REST = old.map(p => p.id);
+  const shown = new Set(FIXED.concat(REST.slice(0, CUT - FIXED.length)));
+  // Louvre first, in the order of the list, with the Mona Lisa saved for last.
+  const builtLouvre = PAINTINGS.filter(p => /Louvre/.test(p.m || '') && !shown.has(p.id));
+  const mona = builtLouvre.filter(p => p.id === 'mona-lisa');
+  const louvre = ART.filter(p => p.louvre);
+  const others = builtLouvre.filter(p => p.id !== 'mona-lisa');
+  others.forEach((p, i) => louvre.splice(Math.min(louvre.length, 4 + i * 9), 0, p));
+  const block = spread(louvre.concat(mona).filter(p => !HIDDEN.has(p.id)));
+  const inBlock = new Set(block.map(p => p.id));
+  NEXT = block.map(p => p.id).concat(REST.filter(id => !shown.has(id) && !inBlock.has(id)));
 }
 function paintingFor(date){
   const c = Object.values(S.curated).find(x => x.date === date);
@@ -327,8 +342,9 @@ function paintingFor(date){
   const n = dayNo(date);
   if (n >= 0 && n < FIXED.length) return byId(FIXED[n]);
   if (!REST.length) return PAINTINGS[ORDER[((n % ORDER.length) + ORDER.length) % ORDER.length]];
-  const k = (((n - FIXED.length) % REST.length) + REST.length) % REST.length;
-  return byId(REST[k]);
+  if (n < CUT || !NEXT.length) { const k = (((n - FIXED.length) % REST.length) + REST.length) % REST.length; return byId(REST[k]); }
+  const k = (n - CUT) % NEXT.length;
+  return byId(NEXT[k]);
 }
 const imgSrc = p => p.cur ? API + '/img/' + encodeURIComponent(p.id) : p.art ? (p.dir || 'art') + '/' + p.id + '.jpg' : 'img/' + p.id + '.jpg';
 const players = () => {

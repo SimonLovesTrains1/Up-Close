@@ -40,8 +40,10 @@ async function getBytes(url) {
 
 function matches(item, title, artist, date) {
   const tw = words(title), aw = words(artist);
-  if (!item.match.every((w) => tw.has(w))) return false;
-  if (!aw.has(item.artist)) return false;
+  const sets = Array.isArray(item.match[0]) ? item.match : [item.match];   // one list of words, or several alternatives
+  if (!sets.some((set) => set.every((w) => tw.has(w)))) return false;
+  const arts = Array.isArray(item.artist) ? item.artist : [item.artist];
+  if (!arts.some((a) => aw.has(a))) return false;
   if (item.yr && !String(date || "").includes(item.yr)) return false;
   return true;
 }
@@ -109,6 +111,42 @@ async function focusPoint(buf) {
   return { fx: +((bx + 0.5) / C).toFixed(3), fy: +((by + 0.5) / C).toFixed(3) };
 }
 
+// ---------- Louvre paintings: public-domain copies on Wikimedia Commons, found through Wikidata ----------
+let LOUVRE_ROWS = null, LOUVRE_P = null;
+function louvreRows() { return (LOUVRE_P ||= loadLouvre()); }
+async function loadLouvre() {
+  const q = `SELECT ?item ?label ?frLabel ?creatorLabel ?image ?inception ?links WHERE {
+    ?item wdt:P31 wd:Q3305213; wdt:P18 ?image; wikibase:sitelinks ?links.
+    { ?item wdt:P195 wd:Q19675 } UNION { ?item wdt:P195 ?coll. ?coll wdt:P361 wd:Q19675 } UNION { ?item wdt:P276 wd:Q19675 }
+    FILTER(?links >= 2)
+    OPTIONAL { ?item rdfs:label ?label FILTER(LANG(?label) = "en") }
+    OPTIONAL { ?item rdfs:label ?frLabel FILTER(LANG(?frLabel) = "fr") }
+    OPTIONAL { ?item wdt:P170 ?creator. }
+    OPTIONAL { ?item wdt:P571 ?inception. }
+    SERVICE wikibase:label { bd:serviceParam wikibase:language "en,fr". }
+  } ORDER BY DESC(?links) LIMIT 6000`;
+  const d = await getJSON("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(q));
+  LOUVRE_ROWS = d ? d.results.bindings.map((b) => ({
+    item: b.item.value, en: (b.label || {}).value || "", fr: (b.frLabel || {}).value || "",
+    artist: (b.creatorLabel || {}).value || "", image: b.image.value, year: ((b.inception || {}).value || "").slice(0, 4),
+    links: +b.links.value,
+  })) : [];
+  if (!d) LOUVRE_ROWS.failed = lastStatus;
+  return LOUVRE_ROWS;
+}
+async function findLouvre(item) {
+  const rows = await louvreRows();
+  if (!rows.length) return { why: "Wikidata lookup failed (" + (rows.failed || "no results") + ")" };
+  const hit = rows.find((r) => matches(item, r.en + " " + r.fr, r.artist, r.year));   // rows are sorted most famous first
+  if (!hit) return { why: "Wikidata: no Louvre painting matched title and artist" };
+  const file = decodeURIComponent(hit.image.split("/Special:FilePath/")[1] || "");
+  return {
+    urls: [hit.image.replace(/^http:/, "https:") + "?width=1600"],
+    y: item.y || hit.year, m: "Musée du Louvre, Paris", link: "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(file.replace(/ /g, "_")),
+    museumTitle: hit.en || hit.fr, louvre: true,
+  };
+}
+
 async function fromMetFile(item) {
   const file = path.join(OUT, "met", item.id + ".jpg");
   const { width, height } = await sharp(file).metadata();
@@ -121,7 +159,7 @@ async function fromMetFile(item) {
 
 async function one(item) {
   if (item.src === "met") return fromMetFile(item);
-  const hit = item.src === "aic" ? await findAIC(item) : await findMet(item);
+  const hit = item.src === "aic" ? await findAIC(item) : item.src === "louvre" ? await findLouvre(item) : await findMet(item);
   if (!hit || !hit.urls) return { skip: item.id, why: (hit && hit.why) || "no match" };
   let raw = null;
   for (const u of hit.urls) { raw = await getBytes(u); if (raw) break; }
@@ -132,7 +170,7 @@ async function one(item) {
   const { fx, fy } = await focusPoint(data);
   return {
     id: item.id, t: item.t, a: item.a, y: hit.y || "", m: hit.m, c: item.c, f: item.f, al: item.al || [],
-    w: info.width, h: info.height, fx, fy, link: hit.link, museumTitle: hit.museumTitle, art: true,
+    w: info.width, h: info.height, fx, fy, link: hit.link, museumTitle: hit.museumTitle, art: true, ...(hit.louvre ? { louvre: true } : {}),
   };
 }
 
@@ -141,7 +179,7 @@ async function main() {
   // The Met blocks build servers (HTTP 403/410), so Met paintings are used only when their image
   // has been downloaded by hand into public/met/<id>.jpg.
   const local = new Set((await fs.readdir(path.join(OUT, "met")).catch(() => [])).map((f) => f.replace(/\.jpg$/, "")));
-  const ITEMS = LIST.filter((x) => x.src === "aic" || local.has(x.id));
+  const ITEMS = LIST.filter((x) => x.src === "aic" || x.src === "louvre" || local.has(x.id));
   const out = [], skipped = [];
   let i = 0;
   async function worker() {
