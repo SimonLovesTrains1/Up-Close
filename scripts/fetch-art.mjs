@@ -8,7 +8,8 @@ import sharp from "sharp";
 import LIST from "./art-list.mjs";
 
 const OUT = path.resolve("public");
-const UA = { "User-Agent": "UpCloseFamilyGame/1.0 (personal, non-commercial)", "AIC-User-Agent": "UpCloseFamilyGame/1.0" };
+const UA = { "User-Agent": "Mozilla/5.0 (compatible; UpCloseFamilyGame/1.0; personal, non-commercial)", "AIC-User-Agent": "UpCloseFamilyGame/1.0", Accept: "application/json, image/*;q=0.9, */*;q=0.5" };
+let lastStatus = "";
 const norm = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const words = (s) => new Set(norm(s).split(" "));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,9 +18,10 @@ async function getJSON(url) {
   for (let i = 0; i < 3; i++) {
     try {
       const r = await fetch(url, { headers: UA });
+      lastStatus = "HTTP " + r.status;
       if (r.ok) return await r.json();
       if (r.status === 404) return null;
-    } catch (e) {}
+    } catch (e) { lastStatus = "network error: " + (e && e.message); }
     await sleep(800 * (i + 1));
   }
   return null;
@@ -28,8 +30,9 @@ async function getBytes(url) {
   for (let i = 0; i < 3; i++) {
     try {
       const r = await fetch(url, { headers: UA });
+      lastStatus = "HTTP " + r.status;
       if (r.ok) return Buffer.from(await r.arrayBuffer());
-    } catch (e) {}
+    } catch (e) { lastStatus = "network error: " + (e && e.message); }
     await sleep(800 * (i + 1));
   }
   return null;
@@ -45,10 +48,10 @@ function matches(item, title, artist, date) {
 
 async function findAIC(item) {
   const fields = "id,title,artist_title,date_display,image_id,is_public_domain,artwork_type_title";
-  const d = await getJSON(`https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(item.q)}&fields=${fields}&limit=15`);
-  for (const a of (d && d.data) || []) {
+  const d = await getJSON(`https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(item.q)}&fields=${fields}&limit=40`);
+  if (!d) return { why: "Art Institute search failed (" + lastStatus + ")" };
+  for (const a of d.data || []) {
     if (!a.is_public_domain || !a.image_id) continue;
-    if (a.artwork_type_title && !/painting/i.test(a.artwork_type_title)) continue;
     if (!matches(item, a.title, a.artist_title, a.date_display)) continue;
     const base = (d.config && d.config.iiif_url) || "https://www.artic.edu/iiif/2";
     return {
@@ -56,21 +59,35 @@ async function findAIC(item) {
       y: a.date_display, m: "Art Institute of Chicago", link: `https://www.artic.edu/artworks/${a.id}`, museumTitle: a.title,
     };
   }
-  return null;
+  return { why: "Art Institute: " + (d.data || []).length + " results, none matched title, artist and date" };
 }
 
+const MET = "https://collectionapi.metmuseum.org/public/collection/v1";
 async function findMet(item) {
-  const s = await getJSON(`https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q=${encodeURIComponent(item.q)}`);
-  const ids = ((s && s.objectIDs) || []).slice(0, 20);
-  for (const id of ids) {
-    const o = await getJSON(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`);
-    await sleep(60);
-    if (!o || !o.isPublicDomain || !o.primaryImage) continue;
-    if (o.classification && !/painting/i.test(o.classification)) continue;
-    if (!matches(item, o.title, o.artistDisplayName, o.objectDate)) continue;
-    return { urls: [o.primaryImage], y: o.objectDate, m: "The Metropolitan Museum of Art, New York", link: o.objectURL, museumTitle: o.title };
+  // Title-only search first (more precise), then a general search.
+  const tries = [
+    `${MET}/search?title=true&hasImages=true&q=${encodeURIComponent(item.t.split(" (")[0])}`,
+    `${MET}/search?hasImages=true&q=${encodeURIComponent(item.q)}`,
+  ];
+  let looked = 0, failed = "";
+  const seen = new Set();
+  for (const url of tries) {
+    const s = await getJSON(url);
+    if (!s) { failed = lastStatus; continue; }
+    for (const id of (s.objectIDs || []).slice(0, 40)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const o = await getJSON(`${MET}/objects/${id}`);
+      looked++;
+      await sleep(40);
+      if (!o || !o.isPublicDomain || !(o.primaryImage || o.primaryImageSmall)) continue;
+      if (o.classification && !/painting/i.test(o.classification)) continue;
+      if (!matches(item, o.title, o.artistDisplayName, o.objectDate)) continue;
+      return { urls: [o.primaryImage, o.primaryImageSmall].filter(Boolean), y: o.objectDate, m: "The Metropolitan Museum of Art, New York", link: o.objectURL, museumTitle: o.title };
+    }
   }
-  return null;
+  if (!looked && failed) return { why: "Met search failed (" + failed + ")" };
+  return { why: "Met: checked " + looked + " objects, none matched title, artist and date" + (failed ? "; one search failed (" + failed + ")" : "") };
 }
 
 // Pick the most detailed area (away from the edges) for the first, tightest zoom.
@@ -94,10 +111,10 @@ async function focusPoint(buf) {
 
 async function one(item) {
   const hit = item.src === "aic" ? await findAIC(item) : await findMet(item);
-  if (!hit) return { skip: item.id, why: "no exact public-domain match" };
+  if (!hit || !hit.urls) return { skip: item.id, why: (hit && hit.why) || "no match" };
   let raw = null;
   for (const u of hit.urls) { raw = await getBytes(u); if (raw) break; }
-  if (!raw) return { skip: item.id, why: "image download failed" };
+  if (!raw) return { skip: item.id, why: "found it, but the image download failed (" + lastStatus + ")" };
   const img = sharp(raw).rotate().resize(1200, 1200, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true });
   const { data, info } = await img.toBuffer({ resolveWithObject: true });
   await fs.writeFile(path.join(OUT, "art", item.id + ".jpg"), data);

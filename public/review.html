@@ -80,7 +80,7 @@ function askCode(){ $('codeForm').hidden = false; $('status').textContent = 'Ent
 $('codeForm').addEventListener('submit', e => { e.preventDefault(); try { localStorage.setItem('upclose.code', JSON.stringify($('codeIn').value.trim())); } catch(err) {} $('codeForm').hidden = true; load(); });
 async function load(){
   try { const d = await (await fetch('art.json', { cache:'no-cache' })).json(); ART = d.paintings || [];
-    $('skipped').textContent = (d.skipped || []).length ? 'Not found in the museum collections, so left out: ' + d.skipped.map(x => x.skip).join(', ') + '.' : '';
+    $('skipped').innerHTML = (d.skipped || []).length ? '<b>Not found, so left out (' + d.skipped.length + '):</b><br>' + d.skipped.map(x => esc(x.skip) + ': ' + esc(x.why)).join('<br>') : '';
   } catch(e) { ART = []; }
   try { const st = await api('/state'); hidden = new Set(st.hidden || []);
     $('status').textContent = ART.length + ' museum paintings · ' + hidden.size + ' hidden';
