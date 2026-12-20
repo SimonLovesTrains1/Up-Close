@@ -4,11 +4,12 @@
   "type": "module",
   "description": "Up Close, a daily painting-guessing game for the family",
   "scripts": {
-    "build": "node scripts/fetch-art.mjs"
+    "build": "node scripts/fetch-art.mjs && node scripts/compat.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.15",
     "sharp": "^0.34.0",
-    "web-push": "^3.6.7"
+    "web-push": "^3.6.7",
+    "esbuild": "^0.28.2"
   }
 }
