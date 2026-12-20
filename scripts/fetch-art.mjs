@@ -127,11 +127,12 @@ async function one(item) {
 
 async function main() {
   await fs.mkdir(path.join(OUT, "art"), { recursive: true });
+  const ITEMS = LIST.filter((x) => x.src === "aic"); // the Met blocks build servers (HTTP 403/410)
   const out = [], skipped = [];
   let i = 0;
   async function worker() {
-    while (i < LIST.length) {
-      const item = LIST[i++];
+    while (i < ITEMS.length) {
+      const item = ITEMS[i++];
       try {
         const r = await one(item);
         if (r.skip) skipped.push(r); else out.push(r);
