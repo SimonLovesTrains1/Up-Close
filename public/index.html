@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Up Close</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17302A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Up Close">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -58,6 +66,7 @@ nav button[aria-current=page]{background:var(--card);color:var(--gold2)}
   </div>
 </header>
 <div class="who"><span>Playing as <b id="whoName">…</b></span><button class="link" id="switchBtn" type="button">Switch player</button></div>
+<div class="who" id="alertRow" hidden><span id="alertTxt"></span><button class="link" id="alertBtn" type="button"></button></div>
 <nav aria-label="Sections">
   <button type="button" data-v="play" aria-current="page">Today</button>
   <button type="button" data-v="board">Family</button>
@@ -356,6 +365,7 @@ function show(v){
 
 // ---------- header ----------
 function renderHeader(){
+  syncBadge();
   const t = today();
   $('sub').textContent = 'No. ' + (dayNo(t)+1) + ' · ' + nice(t);
   $('whoName').textContent = S.player ? pname(S.player) : 'nobody yet';
@@ -676,6 +686,51 @@ $('curForm').addEventListener('submit', async e => {
   $('cSubmit').disabled = false;
 });
 setInterval(tick, 30000);
+
+// ---------- daily alert + red dot on the home-screen icon ----------
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const pushOK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let swReg = null;
+function syncBadge(){
+  if (!('setAppBadge' in navigator) || !S.player) return;
+  const r = S.results[rid(today(), S.player)];
+  const p = (r && r.done) ? navigator.clearAppBadge() : navigator.setAppBadge(1);
+  p && p.catch && p.catch(() => {});
+}
+async function renderAlert(){
+  const row = $('alertRow');
+  if (!pushOK || !standalone) {
+    row.hidden = !(isIOS && !standalone);
+    $('alertTxt').textContent = 'For a daily alert, add Up Close to your Home Screen and open it from there.';
+    $('alertBtn').hidden = true; return;
+  }
+  row.hidden = false; $('alertBtn').hidden = false;
+  const sub = swReg && await swReg.pushManager.getSubscription().catch(() => null);
+  const on = !!sub && Notification.permission === 'granted';
+  $('alertTxt').textContent = Notification.permission === 'denied' ? 'Alerts are blocked in your phone\'s settings.' : on ? 'Daily painting alert is on.' : 'Get an alert when the new painting is ready.';
+  $('alertBtn').textContent = on ? 'Turn off' : 'Turn on';
+  $('alertBtn').disabled = Notification.permission === 'denied';
+}
+const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+$('alertBtn').onclick = async () => {
+  try {
+    const sub = await swReg.pushManager.getSubscription();
+    if (sub && Notification.permission === 'granted') {
+      await api('/unsubscribe', { method:'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      await sub.unsubscribe();
+    } else {
+      if (await Notification.requestPermission() !== 'granted') { renderAlert(); return; }
+      const { key } = await api('/push-key');
+      const s2 = sub || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+      await api('/subscribe', { method:'POST', body: JSON.stringify({ subscription: s2.toJSON(), player: S.player || '' }) });
+      syncBadge();
+    }
+  } catch (e) { $('alertTxt').textContent = 'Could not change the alert. Try again.'; return; }
+  renderAlert();
+};
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; renderAlert(); }).catch(() => renderAlert());
+else renderAlert();
 
 // ---------- boot ----------
 async function boot(){

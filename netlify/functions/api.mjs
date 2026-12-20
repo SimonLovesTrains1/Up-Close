@@ -1,6 +1,8 @@
 // Up Close family scoreboard API, stored in Netlify Blobs.
 // Every route except /api/img/* needs the family passcode (FAMILY_CODE env var) in the x-family-code header.
 import { getStore } from "@netlify/blobs";
+import webpush from "web-push";
+import { createHash } from "node:crypto";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -75,6 +77,10 @@ export default async (req) => {
 
   if (!codeOk(req)) return json({ error: "passcode" }, 401);
 
+  if (req.method === "GET" && path === "/push-key") {
+    return json({ key: (await vapidKeys(store)).publicKey });
+  }
+
   if (req.method === "GET" && path === "/state") {
     const [players, curated, hidden, listing] = await Promise.all([
       store.get("players", { type: "json" }),
@@ -110,6 +116,21 @@ export default async (req) => {
       all[body.id] = doc;
       return all;
     });
+    return json({ ok: true });
+  }
+
+  if (path === "/subscribe") {
+    const sub = body.subscription;
+    if (!sub || typeof sub.endpoint !== "string" || !/^https:\/\//.test(sub.endpoint) || !sub.keys || !sub.keys.p256dh || !sub.keys.auth)
+      return json({ error: "subscription" }, 400);
+    const k = createHash("sha256").update(sub.endpoint).digest("hex").slice(0, 32);
+    await update(store, "subs", (all) => ({ ...all, [k]: { sub: { endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } }, player: text(body.player, 32), at: Date.now() } }));
+    return json({ ok: true });
+  }
+
+  if (path === "/unsubscribe") {
+    const k = createHash("sha256").update(String(body.endpoint || "")).digest("hex").slice(0, 32);
+    await update(store, "subs", (all) => { if (!all[k]) return null; const n = { ...all }; delete n[k]; return n; });
     return json({ ok: true });
   }
 
@@ -183,5 +204,16 @@ export default async (req) => {
 
   return json({ error: "not found" }, 404);
 };
+
+// The push keys are made once and kept in the store, so there is nothing to set up by hand.
+export async function vapidKeys(store) {
+  let k = await store.get("vapid", { type: "json" });
+  if (!k) {
+    const fresh = webpush.generateVAPIDKeys();
+    const res = await store.setJSON("vapid", fresh, { onlyIfNew: true });
+    k = res && res.modified === false ? await store.get("vapid", { type: "json" }) : fresh;
+  }
+  return k;
+}
 
 export const config = { path: "/api/*" };

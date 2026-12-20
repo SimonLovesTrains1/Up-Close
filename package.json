@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.15",
-    "sharp": "^0.34.0"
+    "sharp": "^0.34.0",
+    "web-push": "^3.6.7"
   }
 }
