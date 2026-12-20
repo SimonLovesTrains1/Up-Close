@@ -50,9 +50,15 @@ function matches(item, title, artist, date) {
 
 async function findAIC(item) {
   const fields = "id,title,artist_title,date_display,image_id,is_public_domain,artwork_type_title";
-  const d = await getJSON(`https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(item.q)}&fields=${fields}&limit=40`);
-  if (!d) return { why: "Art Institute search failed (" + lastStatus + ")" };
-  for (const a of d.data || []) {
+  // The full query first, then just the title words.
+  const tries = [item.q, item.t.split(" (")[0]];
+  let d = null, all = [];
+  for (const q of tries) {
+    d = await getJSON(`https://api.artic.edu/api/v1/artworks/search?q=${encodeURIComponent(q)}&fields=${fields}&limit=40`);
+    if (d) all = all.concat(d.data || []);
+  }
+  if (!all.length && !d) return { why: "Art Institute search failed (" + lastStatus + ")" };
+  for (const a of all) {
     if (!a.is_public_domain || !a.image_id) continue;
     if (!matches(item, a.title, a.artist_title, a.date_display)) continue;
     const base = (d.config && d.config.iiif_url) || "https://www.artic.edu/iiif/2";
@@ -61,7 +67,7 @@ async function findAIC(item) {
       y: a.date_display, m: "Art Institute of Chicago", link: `https://www.artic.edu/artworks/${a.id}`, museumTitle: a.title,
     };
   }
-  return { why: "Art Institute: " + (d.data || []).length + " results, none matched title, artist and date" };
+  return { why: "Art Institute: " + all.length + " results, none matched title, artist and date" };
 }
 
 const MET = "https://collectionapi.metmuseum.org/public/collection/v1";
@@ -169,7 +175,7 @@ async function one(item) {
   await fs.writeFile(path.join(OUT, "art", item.id + ".jpg"), data);
   const { fx, fy } = await focusPoint(data);
   return {
-    id: item.id, t: item.t, a: item.a, y: hit.y || "", m: hit.m, c: item.c, f: item.f, al: item.al || [],
+    id: item.id, t: item.tMuseum && hit.museumTitle ? hit.museumTitle : item.t, a: item.a, y: hit.y || "", m: hit.m, c: item.c, f: item.f, al: item.al || [],
     w: info.width, h: info.height, fx, fy, link: hit.link, museumTitle: hit.museumTitle, art: true, ...(hit.louvre ? { louvre: true } : {}),
   };
 }
