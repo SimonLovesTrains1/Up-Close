@@ -36,20 +36,22 @@ input{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line);bac
 </head>
 <body>
 <main>
-  <h1>Review the museum paintings</h1>
-  <p>These were looked up automatically in the Art Institute of Chicago and Met collections. Each card hides its answer until you tap <b>Show answer</b>, so you only spoil the ones you check. If an image doesn't match its title, tap <b>Hide from game</b> and it leaves the rotation for everyone.</p>
+  <h1>Review the paintings</h1>
+  <p>These are all the paintings in the game: the ones it started with, then the museum paintings from the Art Institute of Chicago and the Met. Each card hides its answer until you tap <b>Show answer</b>, so you only spoil the ones you check. If an image doesn't match its title, tap <b>Hide from game</b> and it leaves the rotation for everyone. Days already played keep their painting.</p>
   <div class="note" id="status">Loading…</div>
   <form id="codeForm" hidden><input id="codeIn" type="password" autocomplete="off" aria-label="Family passcode" placeholder="Family passcode"><button type="submit">Enter</button></form>
   <div class="bar"><button type="button" id="showAll">Show all answers</button><a href="./">Back to the game</a></div>
   <div class="grid" id="grid"></div>
   <p id="skipped" style="margin-top:20px"></p>
 </main>
+<script src="paintings.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const code = () => { try { return JSON.parse(localStorage.getItem('upclose.code')) || ''; } catch(e) { return ''; } };
-let ART = [], hidden = new Set(), shown = new Set();
+let ART = [], hidden = new Set(), shown = new Set(), builtN = 0, live = false;
+const stat = () => { if (live) $('status').textContent = ART.length + ' paintings (' + builtN + ' built in, ' + (ART.length - builtN) + ' from museums) · ' + hidden.size + ' hidden'; };
 async function api(path, opts = {}){
   const r = await fetch('/api' + path, { ...opts, headers: { 'content-type':'application/json', 'x-family-code': code() } });
   if (r.status === 401) { const e = new Error('passcode'); e.code = 401; throw e; }
@@ -59,10 +61,11 @@ async function api(path, opts = {}){
 function render(){
   $('grid').innerHTML = ART.map(p => {
     const h = hidden.has(p.id), s = shown.has(p.id);
+    const lbl = p.dir === 'img' ? 'Built in' : (p.m || '').includes('Metropolitan') ? 'The Met' : 'Art Institute of Chicago';
     return '<div class="card' + (h ? ' hid' : '') + '"><img loading="lazy" src="' + esc(p.dir || 'art') + '/' + esc(p.id) + '.jpg" alt="' + (s ? esc(p.t) : 'Painting ' + esc(p.id)) + '">'
       + '<div class="b">' + (s
-        ? '<div class="ans"><b>' + esc(p.t) + '</b>' + esc(p.a) + (p.y ? ' · ' + esc(p.y) : '') + '<div class="mt">Museum title: ' + esc(p.museumTitle || '') + '</div>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Museum page</a>' : '') + '</div>'
-        : '<div class="mt">Answer hidden</div>')
+        ? '<div class="ans"><b>' + esc(p.t) + '</b>' + esc(p.a) + (p.y ? ' · ' + esc(p.y) : '') + '<div class="mt">' + (p.museumTitle ? 'Museum title: ' + esc(p.museumTitle) : esc(p.m || '')) + '</div>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Museum page</a>' : '') + '</div>'
+        : '<div class="mt">Answer hidden · ' + esc(lbl) + '</div>')
       + '<div class="row">' + (s ? '' : '<button type="button" data-show="' + esc(p.id) + '">Show answer</button>')
       + '<button type="button" class="' + (h ? 'on' : '') + '" data-hide="' + esc(p.id) + '" aria-pressed="' + h + '">' + (h ? 'Hidden · undo' : 'Hide from game') + '</button></div></div></div>';
   }).join('');
@@ -72,20 +75,22 @@ $('grid').addEventListener('click', async e => {
   const h = e.target.closest('[data-hide]'); if (!h) return;
   const id = h.dataset.hide, to = !hidden.has(id);
   h.disabled = true;
-  try { await api('/hide', { method:'POST', body: JSON.stringify({ id, hidden: to }) }); if (to) hidden.add(id); else hidden.delete(id); render(); }
+  try { await api('/hide', { method:'POST', body: JSON.stringify({ id, hidden: to }) }); if (to) hidden.add(id); else hidden.delete(id); render(); stat(); }
   catch(err) { if (err.code === 401) askCode(); else { $('status').textContent = 'Could not save that change. Try again.'; h.disabled = false; } }
 });
 $('showAll').onclick = () => { ART.forEach(p => shown.add(p.id)); render(); };
 function askCode(){ $('codeForm').hidden = false; $('status').textContent = 'Enter the family passcode to make changes.'; }
 $('codeForm').addEventListener('submit', e => { e.preventDefault(); try { localStorage.setItem('upclose.code', JSON.stringify($('codeIn').value.trim())); } catch(err) {} $('codeForm').hidden = true; load(); });
 async function load(){
-  try { const d = await (await fetch('art.json', { cache:'no-cache' })).json(); ART = d.paintings || [];
+  const BUILT = (window.UPCLOSE_PAINTINGS || []).map(p => ({ ...p, dir: 'img' }));
+  ART = BUILT; builtN = BUILT.length;
+  try { const d = await (await fetch('art.json', { cache:'no-cache' })).json(); ART = BUILT.concat(d.paintings || []);
     $('skipped').innerHTML = (d.skipped || []).length ? '<b>Not found, so left out (' + d.skipped.length + '):</b><br>' + d.skipped.map(x => esc(x.skip) + ': ' + esc(x.why)).join('<br>') : '';
   } catch(e) { ART = []; }
   try { const st = await api('/state'); hidden = new Set(st.hidden || []);
-    $('status').textContent = ART.length + ' museum paintings · ' + hidden.size + ' hidden';
+    live = true; stat();
   } catch(e) { if (e.code === 401) askCode(); else $('status').textContent = 'Could not reach the scoreboard, so hiding is off for now.'; }
-  if (!ART.length) $('status').textContent = 'No museum paintings yet. They are added each time the site is built on Netlify.';
+
   render();
 }
 load();
