@@ -43,7 +43,7 @@ function matches(item, title, artist, date) {
   const sets = Array.isArray(item.match[0]) ? item.match : [item.match];   // one list of words, or several alternatives
   if (!sets.some((set) => set.every((w) => tw.has(w)))) return false;
   const arts = Array.isArray(item.artist) ? item.artist : [item.artist];
-  if (!arts.some((a) => aw.has(a))) return false;
+  if (!arts.some((a) => !a || aw.has(a))) return false;   // "" = no known artist (e.g. medieval tapestries)
   if (item.yr && !String(date || "").includes(item.yr)) return false;
   return true;
 }
@@ -122,25 +122,31 @@ async function focusPoint(buf) {
 const PARIS = {
   louvre: { qid: "Q19675", name: "Musée du Louvre, Paris" },
   orsay: { qid: "Q23402", name: "Musée d'Orsay, Paris" },
+  parisx: { qid: null, name: null },   // any other museum in Paris (Orangerie, Marmottan, Petit Palais, Cluny, Rodin...)
 };
 const ROWS_P = {};
 function museumRows(src) { return (ROWS_P[src] ||= loadRows(PARIS[src].qid)); }
 async function loadRows(QID) {
-  const q = `SELECT ?item ?label ?frLabel ?creatorLabel ?image ?inception ?links WHERE {
-    ?item wdt:P31 wd:Q3305213; wdt:P18 ?image; wikibase:sitelinks ?links.
-    { ?item wdt:P195 wd:${QID} } UNION { ?item wdt:P195 ?coll. ?coll wdt:P361 wd:${QID} } UNION { ?item wdt:P276 wd:${QID} }
+  const where = QID
+    ? `?item wdt:P31 wd:Q3305213; wdt:P18 ?image; wikibase:sitelinks ?links.
+    { ?item wdt:P195 wd:${QID} } UNION { ?item wdt:P195 ?coll. ?coll wdt:P361 wd:${QID} } UNION { ?item wdt:P276 wd:${QID} }`
+    : `VALUES ?type { wd:Q3305213 wd:Q184296 }
+    ?item wdt:P31 ?type; wdt:P18 ?image; wikibase:sitelinks ?links; wdt:P195 ?coll.
+    ?coll wdt:P131* wd:Q90.`;   // paintings and tapestries in any collection located in Paris
+  const q = `SELECT ?item ?label ?frLabel ?creatorLabel ?image ?inception ?links ?collLabel WHERE {
+    ${where}
     FILTER(?links >= 2)
     OPTIONAL { ?item rdfs:label ?label FILTER(LANG(?label) = "en") }
     OPTIONAL { ?item rdfs:label ?frLabel FILTER(LANG(?frLabel) = "fr") }
     OPTIONAL { ?item wdt:P170 ?creator. }
     OPTIONAL { ?item wdt:P571 ?inception. }
     SERVICE wikibase:label { bd:serviceParam wikibase:language "en,fr". }
-  } ORDER BY DESC(?links) LIMIT 6000`;
+  } ORDER BY DESC(?links) LIMIT 8000`;
   const d = await getJSON("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(q));
   const rows = d ? d.results.bindings.map((b) => ({
     item: b.item.value, en: (b.label || {}).value || "", fr: (b.frLabel || {}).value || "",
     artist: (b.creatorLabel || {}).value || "", image: b.image.value, year: ((b.inception || {}).value || "").slice(0, 4),
-    links: +b.links.value,
+    links: +b.links.value, coll: (b.collLabel || {}).value || "",
   })) : [];
   if (!d) rows.failed = lastStatus;
   return rows;
@@ -149,11 +155,11 @@ async function findParis(item) {
   const rows = await museumRows(item.src);
   if (!rows.length) return { why: "Wikidata lookup failed (" + (rows.failed || "no results") + ")" };
   const hit = rows.find((r) => matches(item, r.en + " " + r.fr, r.artist, r.year));   // rows are sorted most famous first
-  if (!hit) return { why: "Wikidata: no " + (item.src === "orsay" ? "Orsay" : "Louvre") + " painting matched title and artist" };
+  if (!hit) return { why: "Wikidata: no " + ({ orsay: "Orsay", louvre: "Louvre", parisx: "Paris museum" }[item.src]) + " painting matched title and artist" };
   const file = decodeURIComponent(hit.image.split("/Special:FilePath/")[1] || "");
   return {
     urls: [hit.image.replace(/^http:/, "https:") + "?width=1600"],
-    y: item.y || hit.year, m: PARIS[item.src].name, link: "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(file.replace(/ /g, "_")),
+    y: item.y || hit.year, m: PARIS[item.src].name || (hit.coll ? hit.coll + ", Paris" : "Paris"), link: "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(file.replace(/ /g, "_")),
     museumTitle: hit.en || hit.fr, paris: item.src,
   };
 }

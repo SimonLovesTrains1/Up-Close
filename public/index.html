@@ -310,7 +310,7 @@ const byId = id => PAINTINGS.find(p => p.id === id) || ART.find(p => p.id === id
 // Days up to LOCK (Dec 1-19, 2026) keep the paintings they first had. Later days mix the remaining
 // originals with the museum paintings in a fixed hash order, so adding or hiding one barely shifts the rest.
 const LOCK = 18;
-const CUT = 24;   // from Christmas Day 2026: the Louvre and Musée d'Orsay paintings, shuffled together (the family trip to Paris), then everything else
+const CUT = 24;   // from Christmas Day 2026: paintings in Paris museums (Louvre, Orsay and others), shuffled together (the family trip to Paris), then everything else
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 let FIXED = [], REST = [], NEXT = [];
 function spread(pool){   // no artist two days running
@@ -323,11 +323,11 @@ function spread(pool){   // no artist two days running
 function buildSchedule(){
   FIXED = ORDER.slice(0, LOCK+1).map(i => PAINTINGS[i].id);
   // The order used through Dec 20 (kept so earlier days don't change).
-  const old = spread(ORDER.slice(LOCK+1).map(i => PAINTINGS[i]).concat(ART.filter(p => !p.louvre && !p.orsay)).filter(p => !HIDDEN.has(p.id)).sort((a,b) => hash(a.id) - hash(b.id)));
+  const old = spread(ORDER.slice(LOCK+1).map(i => PAINTINGS[i]).concat(ART.filter(p => !p.louvre && !p.orsay && !p.parisx)).filter(p => !HIDDEN.has(p.id)).sort((a,b) => hash(a.id) - hash(b.id)));
   REST = old.map(p => p.id);
   const shown = new Set(FIXED.concat(REST.slice(0, CUT - FIXED.length)));
   // Louvre first, in the order of the list, with the Mona Lisa saved for last.
-  const paris = ART.filter(p => p.louvre || p.orsay).concat(PAINTINGS.filter(p => /Louvre|Orsay/.test(p.m || '')))
+  const paris = ART.filter(p => p.louvre || p.orsay || p.parisx).concat(PAINTINGS.filter(p => /Paris/.test(p.m || '')))
     .filter(p => !shown.has(p.id) && !HIDDEN.has(p.id)).sort((a,b) => hash('paris:' + a.id) - hash('paris:' + b.id));
   const block = spread(paris);
   const inBlock = new Set(block.map(p => p.id));
