@@ -391,7 +391,9 @@ function renderHeader(){
   const n = $('statusNote');
   let txt = '';
   if (S.mode === 'connecting') txt = 'Connecting to the family scoreboard…';
-  else if (S.mode === 'local') txt = '<b>Scores are only on this device.</b> The shared family board could not be reached here, so today\'s game is kept on this phone or tablet.';
+  else if (S.mode === 'local') txt = navigator.onLine === false
+    ? '<b>You\'re offline.</b> Today\'s game still works, and your result goes up to the family board when you\'re back online.'
+    : '<b>Scores are on this device for now.</b> The family board couldn\'t be reached; your result will be added when it can.';
   n.hidden = !txt; n.innerHTML = txt;
 }
 
@@ -746,6 +748,14 @@ $('alertBtn').onclick = async () => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { swReg = r; renderAlert(); }).catch(() => renderAlert());
 else renderAlert();
 
+// ---------- offline: keep the next ten days' paintings on the device ----------
+function prefetchUpcoming(){
+  if (navigator.onLine === false || !('serviceWorker' in navigator)) return;
+  const t = today();
+  for (let i = 0; i <= 10; i++) { const p = paintingFor(addDays(t, i)); if (p) fetch(imgSrc(p)).catch(() => {}); }
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(() => setTimeout(prefetchUpcoming, 3000)).catch(() => {});
+
 // ---------- boot ----------
 async function boot(){
   try { const r = await fetch('art.json', { cache:'no-cache' }); if (r.ok) { const d = await r.json(); ART = (d.paintings || []).filter(p => p && p.id && p.t && p.w); } } catch(e) {}
@@ -785,6 +795,16 @@ async function refresh(first){
     const cur = {}; for (const [k,x] of Object.entries(d.curated || {})) if (x && x.t && x.date) cur[k] = { ...x, id:k, fx:+x.fx||.5, fy:+x.fy||.5, w:+x.w||1, h:+x.h||1, al: x.al || [] };
     S.curated = cur;
     const m = { ...(d.results || {}) };
+    // Results saved on this device but not yet on the board (played offline): add them and send them up.
+    const late = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) || '';
+      if (!key.startsWith('upclose.local_')) continue;
+      const id = key.slice('upclose.local_'.length), doc = ls.get('local_' + id);
+      if (!doc || !doc.player || !(doc.guesses || []).length) continue;
+      if (!m[id] || (m[id].guesses || []).length < doc.guesses.length) { m[id] = doc; late.push([id, doc]); }
+    }
+    late.forEach(([id, doc]) => { saveChain = saveChain.then(() => api('/result', { method:'POST', body: JSON.stringify({ id, doc }) })).catch(() => {}); });
     if (S.game?.mode === 'daily' && S.player) { const k = rid(S.game.date,S.player); if (S.results[k] && S.game.guesses.length && (!m[k] || (m[k].guesses||[]).length < S.game.guesses.length)) m[k] = S.results[k]; }
     S.results = m;
     const hid = new Set(d.hidden || []);
@@ -816,6 +836,8 @@ $('codeForm').addEventListener('submit', async e => {
 $('cdLocal').onclick = () => { $('codeDlg').hidden = true; goLocal(); };
 function connect(){
   refresh(true);
+  addEventListener('online', () => refresh(false));
+  addEventListener('offline', () => renderHeader());
   setInterval(() => { if (!document.hidden) refresh(false); }, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(false); });
 }
