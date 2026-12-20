@@ -177,7 +177,7 @@ td small{display:block;color:var(--mute);font-size:12px}
 <section id="v-board" class="board" hidden style="display:flex;flex-direction:column;gap:14px">
   <h2 id="bTodayH">Today</h2>
   <ul class="tlist" id="bToday"></ul>
-  <h2>All time</h2>
+  <h2>Since Christmas 2026</h2>
   <table><thead><tr><th>Player</th><th>Wins</th><th>Avg</th><th>Streak</th><th>Best</th></tr></thead><tbody id="bAll"></tbody></table>
   <p class="mute" style="font-size:13px;margin:0">Avg is guesses per win. Streak counts consecutive days solved. Practice games never count.</p>
 </section>
@@ -310,7 +310,7 @@ const byId = id => PAINTINGS.find(p => p.id === id) || ART.find(p => p.id === id
 // Days up to LOCK (Dec 1-19, 2026) keep the paintings they first had. Later days mix the remaining
 // originals with the museum paintings in a fixed hash order, so adding or hiding one barely shifts the rest.
 const LOCK = 18;
-const CUT = 20;   // from Dec 21, 2026: the Louvre, then the Musée d'Orsay (the family trip to Paris), then everything else
+const CUT = 24;   // from Christmas Day 2026: the Louvre and Musée d'Orsay paintings, shuffled together (the family trip to Paris), then everything else
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 let FIXED = [], REST = [], NEXT = [];
 function spread(pool){   // no artist two days running
@@ -327,12 +327,9 @@ function buildSchedule(){
   REST = old.map(p => p.id);
   const shown = new Set(FIXED.concat(REST.slice(0, CUT - FIXED.length)));
   // Louvre first, in the order of the list, with the Mona Lisa saved for last.
-  const mix = (list, extra, every) => { extra.forEach((p, i) => list.splice(Math.min(list.length, 4 + i * every), 0, p)); return list; };
-  const builtLouvre = PAINTINGS.filter(p => /Louvre/.test(p.m || '') && !shown.has(p.id));
-  const mona = builtLouvre.filter(p => p.id === 'mona-lisa');
-  const louvre = mix(ART.filter(p => p.louvre), builtLouvre.filter(p => p.id !== 'mona-lisa'), 9);
-  const orsay = mix(ART.filter(p => p.orsay), PAINTINGS.filter(p => /Orsay/.test(p.m || '') && !shown.has(p.id)), 6);
-  const block = spread(louvre.concat(mona).filter(p => !HIDDEN.has(p.id))).concat(spread(orsay.filter(p => !HIDDEN.has(p.id))));
+  const paris = ART.filter(p => p.louvre || p.orsay).concat(PAINTINGS.filter(p => /Louvre|Orsay/.test(p.m || '')))
+    .filter(p => !shown.has(p.id) && !HIDDEN.has(p.id)).sort((a,b) => hash('paris:' + a.id) - hash('paris:' + b.id));
+  const block = spread(paris);
   const inBlock = new Set(block.map(p => p.id));
   NEXT = block.map(p => p.id).concat(REST.filter(id => !shown.has(id) && !inBlock.has(id)));
 }
@@ -355,8 +352,9 @@ const players = () => {
 const pname = k => players()[k] || k;
 
 // ---------- stats ----------
+const SEASON = '2026-12-25';   // the family board started fresh on Christmas Day 2026
 function playerStats(key){
-  const rs = Object.values(S.results).filter(r => r.player === key && r.done);
+  const rs = Object.values(S.results).filter(r => r.player === key && r.done && r.date >= SEASON);
   const wins = rs.filter(r => r.solved);
   const solvedDays = new Set(wins.map(r => r.date));
   const t = today();
