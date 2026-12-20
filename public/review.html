@@ -59,7 +59,7 @@ async function api(path, opts = {}){
 function render(){
   $('grid').innerHTML = ART.map(p => {
     const h = hidden.has(p.id), s = shown.has(p.id);
-    return '<div class="card' + (h ? ' hid' : '') + '"><img loading="lazy" src="art/' + esc(p.id) + '.jpg" alt="' + (s ? esc(p.t) : 'Painting ' + esc(p.id)) + '">'
+    return '<div class="card' + (h ? ' hid' : '') + '"><img loading="lazy" src="' + esc(p.dir || 'art') + '/' + esc(p.id) + '.jpg" alt="' + (s ? esc(p.t) : 'Painting ' + esc(p.id)) + '">'
       + '<div class="b">' + (s
         ? '<div class="ans"><b>' + esc(p.t) + '</b>' + esc(p.a) + (p.y ? ' · ' + esc(p.y) : '') + '<div class="mt">Museum title: ' + esc(p.museumTitle || '') + '</div>' + (p.link ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">Museum page</a>' : '') + '</div>'
         : '<div class="mt">Answer hidden</div>')

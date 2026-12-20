@@ -109,7 +109,18 @@ async function focusPoint(buf) {
   return { fx: +((bx + 0.5) / C).toFixed(3), fy: +((by + 0.5) / C).toFixed(3) };
 }
 
+async function fromMetFile(item) {
+  const file = path.join(OUT, "met", item.id + ".jpg");
+  const { width, height } = await sharp(file).metadata();
+  const fp = item.fx ? { fx: item.fx, fy: item.fy } : await focusPoint(await fs.readFile(file));
+  return {
+    id: item.id, t: item.t, a: item.a, y: item.y || "", m: "The Metropolitan Museum of Art, New York", c: item.c, f: item.f, al: item.al || [],
+    w: width, h: height, ...fp, link: "https://www.metmuseum.org/art/collection/search?q=" + encodeURIComponent(item.t), museumTitle: item.t, dir: "met",
+  };
+}
+
 async function one(item) {
+  if (item.src === "met") return fromMetFile(item);
   const hit = item.src === "aic" ? await findAIC(item) : await findMet(item);
   if (!hit || !hit.urls) return { skip: item.id, why: (hit && hit.why) || "no match" };
   let raw = null;
@@ -127,7 +138,10 @@ async function one(item) {
 
 async function main() {
   await fs.mkdir(path.join(OUT, "art"), { recursive: true });
-  const ITEMS = LIST.filter((x) => x.src === "aic"); // the Met blocks build servers (HTTP 403/410)
+  // The Met blocks build servers (HTTP 403/410), so Met paintings are used only when their image
+  // has been downloaded by hand into public/met/<id>.jpg.
+  const local = new Set((await fs.readdir(path.join(OUT, "met")).catch(() => [])).map((f) => f.replace(/\.jpg$/, "")));
+  const ITEMS = LIST.filter((x) => x.src === "aic" || local.has(x.id));
   const out = [], skipped = [];
   let i = 0;
   async function worker() {

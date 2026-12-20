@@ -234,7 +234,12 @@ td small{display:block;color:var(--mute);font-size:12px}
     <h2 id="pkH">Who's playing?</h2>
     <div class="plist" id="plist"></div>
     <form class="addp" id="addForm"><input id="newName" type="text" maxlength="24" placeholder="Add player" aria-label="New player name"><button class="btn" type="submit">Add</button></form>
-    <p class="mute" id="pkMsg" style="margin:0;font-size:13px">Your pick is remembered on this device.</p>
+    <form id="swForm" hidden style="display:grid;gap:8px">
+      <label for="swIn" id="swLbl" style="font-size:15px">Enter the family passcode to switch players.</label>
+      <div class="addp"><input id="swIn" type="password" autocomplete="off"><button class="btn solid" type="submit">Switch</button></div>
+      <button class="link" type="button" id="swBack">Back</button>
+    </form>
+    <p class="mute" id="pkMsg" style="margin:0;font-size:13px" aria-live="polite">Your pick is remembered on this device.</p>
     <button class="link" type="button" id="pkClose">Close</button>
   </div>
 </div>
@@ -361,7 +366,7 @@ function paintingFor(date){
   const k = (((n - FIXED.length) % REST.length) + REST.length) % REST.length;
   return byId(REST[k]);
 }
-const imgSrc = p => p.cur ? API + '/img/' + encodeURIComponent(p.id) : p.art ? 'art/' + p.id + '.jpg' : 'img/' + p.id + '.jpg';
+const imgSrc = p => p.cur ? API + '/img/' + encodeURIComponent(p.id) : p.art ? (p.dir || 'art') + '/' + p.id + '.jpg' : 'img/' + p.id + '.jpg';
 const players = () => {
   const m = {}; DEFAULT_PLAYERS.forEach(n => m[slug(n)] = n);
   for (const [k,v] of Object.entries(S.extraPlayers)) if (!m[k]) m[k] = v;
@@ -618,9 +623,34 @@ function renderPicker(){
   const ps = players();
   $('plist').innerHTML = Object.entries(ps).map(([k,n]) => '<button type="button" data-k="'+esc(k)+'" aria-pressed="'+(k===S.player)+'">'+esc(n)+'</button>').join('');
 }
-function openPicker(){ renderPicker(); $('picker').hidden = false; $('pkClose').hidden = !S.player; setTimeout(()=>$('plist').querySelector('button')?.focus(), 30); }
+function openPicker(){ endSwitch(); renderPicker(); $('picker').hidden = false; $('pkClose').hidden = !S.player; setTimeout(()=>$('plist').querySelector('button')?.focus(), 30); }
 function closePicker(){ $('picker').hidden = true; }
+// Switching to a different player needs the family passcode again.
+let switchTo = null;
 function choose(k){
+  if (S.player && k !== S.player) {
+    switchTo = k;
+    $('swLbl').textContent = 'Enter the family passcode to play as ' + (players()[k] || k) + '.';
+    $('swForm').hidden = false; $('plist').hidden = true; $('addForm').hidden = true;
+    $('pkMsg').textContent = ''; $('swIn').value = ''; setTimeout(() => $('swIn').focus(), 30);
+    return;
+  }
+  setPlayer(k);
+}
+function endSwitch(){ switchTo = null; $('swForm').hidden = true; $('plist').hidden = false; $('addForm').hidden = false; }
+$('swBack').onclick = () => { endSwitch(); $('pkMsg').textContent = 'Your pick is remembered on this device.'; };
+$('swForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const c = $('swIn').value.trim(); if (!c || !switchTo) return;
+  $('pkMsg').textContent = 'Checking…';
+  try {
+    const r = await fetch(API + '/check', { method:'POST', headers: { 'content-type':'application/json', 'x-family-code': c }, body:'{}' });
+    if (r.status === 401) { $('pkMsg').textContent = 'That passcode is not right.'; $('swIn').select(); return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    ls.set('code', c); const k = switchTo; endSwitch(); $('pkMsg').textContent = 'Your pick is remembered on this device.'; setPlayer(k);
+  } catch(err) { $('pkMsg').textContent = 'Could not check the passcode. Check your connection and try again.'; }
+});
+function setPlayer(k){
   S.player = k; ls.set('player', k); closePicker(); renderHeader();
   if (!S.game || S.game.mode === 'daily') startDaily();
   if (S.view !== 'play') show(S.view);
